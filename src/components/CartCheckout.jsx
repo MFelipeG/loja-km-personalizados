@@ -399,7 +399,7 @@ export default function CartCheckout({
                   </span>
                 </div>
                 <p className="text-xs text-atelier-500">
-                  {count} bóton(s) ímã quadrado(s) com borda borrada 6,1cm e área segura 5,0cm.
+                  {count} bóton(s) ímã quadrado(s) (5 x 5 cm) com acabamento laminado brilhante.
                 </p>
                 {isPromoApplied && (
                   <div className="space-y-1.5 pt-1">

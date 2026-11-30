@@ -1,6 +1,6 @@
 # KM Personalizados - Loja Oficial & Estúdio Web-to-Print 🇵🇹
 
-Site oficial e ateliê digital da **KM Personalizados** em Portugal, especializado em **Bótons Ímãs Quadrados de Fotos** (6,1 x 6,1 cm) com acabamento premium e tecnologia exclusiva de fundo borrado para prensa manual.
+Site oficial e ateliê digital da **KM Personalizados** em Portugal, especializado em **Bótons Ímãs Quadrados de Fotos** (5 x 5 cm) com acabamento premium e tecnologia exclusiva de fundo borrado para prensa manual.
 
 ![KM Personalizados Banner](public/assets/banner-km.jpg)
 

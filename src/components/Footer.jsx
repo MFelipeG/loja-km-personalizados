@@ -30,7 +30,7 @@ export default function Footer({ settings, onOpenAdmin, onOpenTerms }) {
             </div>
 
             <p className="text-xs text-atelier-400 max-w-sm leading-relaxed">
-              Transformamos as suas melhores fotografias em bótons ímãs quadrados com laminação brilhante e tecnologia de fundo borrado 6,1cm. Encomendas personalizadas com envio CTT para todo o país.
+              Transformamos as suas melhores fotografias em bótons ímãs quadrados (5 x 5 cm) com laminação brilhante e tecnologia de fundo borrado. Encomendas personalizadas com envio CTT para todo o país.
             </p>
 
             {/* Email Contact (Phone removed from public display as requested) */}

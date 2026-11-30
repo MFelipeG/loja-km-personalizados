@@ -69,7 +69,7 @@ export default function KitsPricing({ kits, onSelectKit }) {
                   2 Bótons Ímãs
                 </h3>
                 <p className="text-xs text-atelier-500 mt-1">
-                  6,1 x 6,1 cm com fundo borrado
+                  5 x 5 cm com fundo borrado
                 </p>
               </div>
 
@@ -254,7 +254,7 @@ export default function KitsPricing({ kits, onSelectKit }) {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Acabamento 6,1cm com corte exato</span>
+                  <span>Acabamento 5 x 5 cm com corte exato</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -342,7 +342,7 @@ export default function KitsPricing({ kits, onSelectKit }) {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Acabamento 6,1x6,1 cm com película brilhante</span>
+                  <span>Acabamento 5 x 5 cm com película brilhante</span>
                 </li>
               </ul>
             </div>

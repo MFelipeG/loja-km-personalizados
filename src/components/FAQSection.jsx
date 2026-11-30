@@ -28,15 +28,15 @@ export default function FAQSection({ settings, onOpenTerms }) {
     },
     {
       id: 'fundo-borrado',
-      question: 'O que é a tecnologia de Fundo Borrado (6,1 cm) e a Área Útil (5,0 cm)?',
-      badge: 'Tecnologia Exclusiva',
+      question: 'Qual é o tamanho do bóton ímã e o que é o Fundo Borrado?',
+      badge: 'Tamanho 5 x 5 cm',
       answer: (
         <div className="space-y-2">
           <p>
-            A face frontal plana do bóton ímã mede exatamente <strong>5,0 x 5,0 cm</strong> (a parte que fica visível no seu frigorífico). As margens que vão até <strong>6,1 x 6,1 cm</strong> são dobradas e prensadas na máquina mecânica para trás da chapa metálica.
+            O nosso bóton ímã mede exatamente <strong>5 x 5 cm</strong> (o tamanho final que fica visível no seu frigorífico). As margens de sobra são dobradas e prensadas na máquina mecânica para trás da chapa metálica.
           </p>
           <p>
-            Para garantir que <strong>nenhum rosto, cabeça, cabelo ou detalhe importante seja cortado na prensa</strong>, o nosso estúdio preenche automaticamente essas bordas de dobra com a própria foto suavemente desfocada. O resultado é um bóton premium, sem faixas brancas e com 100% da sua memória preservada na frente!
+            Para garantir que <strong>nenhum rosto, cabeça, cabelo ou detalhe importante seja cortado na prensa</strong>, o nosso estúdio preenche automaticamente essas bordas de dobra com a própria foto suavemente desfocada. O resultado é um bóton premium 5 x 5 cm, sem faixas brancas e com 100% da sua memória preservada na frente!
           </p>
         </div>
       )
@@ -161,7 +161,7 @@ export default function FAQSection({ settings, onOpenTerms }) {
           </h2>
 
           <p className="text-xs sm:text-sm text-atelier-600 leading-relaxed">
-            Reunimos as respostas para as principais questões sobre o acabamento dos nossos bótons ímãs, o fundo borrado 6,1cm, formas de pagamento e garantias.
+            Reunimos as respostas para as principais questões sobre o tamanho de 5 x 5 cm, acabamento dos nossos bótons ímãs, formas de pagamento e garantias.
           </p>
         </div>
 

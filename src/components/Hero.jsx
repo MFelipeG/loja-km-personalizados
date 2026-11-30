@@ -72,7 +72,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
             </h1>
 
             <p className="text-base sm:text-lg text-atelier-700 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Eternizamos os seus momentos em <strong>bótons ímãs quadrados (6,1 x 6,1 cm)</strong> com laminação brilhante e fixação reforçada para frigorífico. A nossa tecnologia com fundo borrado preserva toda a área útil da foto, garantindo que nenhum detalhe seja cortado na prensa!
+              Eternizamos os seus momentos em <strong>bótons ímãs quadrados (5 x 5 cm)</strong> com laminação brilhante e fixação reforçada para frigorífico. A nossa tecnologia com fundo borrado preserva toda a área útil da foto, garantindo que nenhum detalhe seja cortado na prensa!
             </p>
 
             {/* Trust Badges */}
@@ -80,7 +80,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
               <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 border border-atelier-200 shadow-xs">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                 <span className="text-xs font-semibold text-atelier-800">
-                  Fundo Borrado 6,1 cm (Sem faixas brancas)
+                  Fundo Borrado Inteligente (Sem faixas brancas)
                 </span>
               </div>
               <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 border border-atelier-200 shadow-xs">

@@ -84,7 +84,7 @@ export default function FridgeSimulatorModal({
                 </span>
               </div>
               <p className="text-xs text-atelier-500">
-                Veja como os seus bótons ímãs quadrados (6,1 x 6,1 cm) ficam na porta do frigorífico!
+                Veja como os seus bótons ímãs quadrados (5 x 5 cm) ficam na porta do frigorífico!
               </p>
             </div>
           </div>
@@ -205,13 +205,13 @@ export default function FridgeSimulatorModal({
                   key={idx}
                   className="relative aspect-square rounded-2xl overflow-hidden shadow-magnet border border-white/80 bg-white group hover:scale-105 transition-transform duration-200"
                 >
-                  {/* Camada 1: Fundo Borrado 6,1 cm */}
+                  {/* Camada 1: Fundo Borrado de Dobra */}
                   <div
                     className="absolute inset-0 bg-cover bg-center filter blur-[6px] scale-110"
                     style={{ backgroundImage: `url(${magnet.src})` }}
                   />
 
-                  {/* Camada 2: Frente Nítida 5,0 cm */}
+                  {/* Camada 2: Frente Nítida 5 x 5 cm */}
                   <div className="absolute inset-2 sm:inset-2.5 rounded-xl overflow-hidden border border-white/60 shadow-inner">
                     <img
                       src={magnet.src}
@@ -238,7 +238,7 @@ export default function FridgeSimulatorModal({
 
             {/* Refrigerator Bottom Trim with Subtle Brand Note */}
             <div className="relative z-10 flex items-center justify-between pt-2 border-t border-black/10 text-[10px] opacity-75">
-              <span>Bótons Ímãs Quadrados • 6,1 x 6,1 cm</span>
+              <span>Bótons Ímãs Quadrados • 5 x 5 cm</span>
               <span className="font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
                 Super Ímã Forte (Não Escorrega)
               </span>

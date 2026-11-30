@@ -187,7 +187,7 @@ export default function MockupStudio({
       tagColor: 'bg-rose-100 text-rose-800 border-rose-200',
       title: 'Bebé & Família',
       desc: 'Mesversários, pezinhos e a evolução dos pequenos mês a mês.',
-      img: '/uploads/cleyson-1.jpg',
+      img: '/assets/sample-baby.jpg',
       badgeIcon: Heart
     },
     {
@@ -223,7 +223,7 @@ export default function MockupStudio({
       tagColor: 'bg-amber-100 text-amber-900 border-amber-200',
       title: 'Kits para Presentear',
       desc: 'Surpreenda avós, padrinhos ou amigos com caixa decorada e laço.',
-      img: '/uploads/cleyson-2.jpg',
+      img: '/assets/sample-gift.jpg',
       badgeIcon: Gift
     }
   ];
@@ -783,7 +783,7 @@ export default function MockupStudio({
                       transform: `rotateY(${tilt.x}deg) rotateX(${tilt.y}deg)`,
                     }}
                   >
-                    {/* CAMADA 1: Fundo Borrado Total (6,1 cm x 6,1 cm) */}
+                    {/* CAMADA 1: Fundo Borrado de Dobra */}
                     <div
                       className="absolute inset-0 bg-cover bg-center scale-110"
                       style={{
@@ -822,7 +822,7 @@ export default function MockupStudio({
 
                     {/* Dimensions Pill */}
                     <div className="absolute top-2 left-2 bg-black/40 backdrop-blur-xs text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
-                      6,1 x 6,1 cm (Total)
+                      Bóton 5 x 5 cm
                     </div>
                   </div>
                 ) : (
@@ -842,13 +842,13 @@ export default function MockupStudio({
               <div className="bg-atelier-50 rounded-2xl p-4 border border-atelier-200 text-xs text-atelier-700 space-y-1.5">
                 <div className="font-bold text-brand-dark flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-brand" />
-                  <span>Tecnologia de 2 Camadas:</span>
+                  <span>Tecnologia de Fundo Borrado Inteligente:</span>
                 </div>
                 <p className="leading-relaxed text-atelier-600">
-                  • <strong>6,1 cm externo:</strong> O fundo borrado preenche toda a margem de dobra da matriz metálica, sem criar bordas brancas.
+                  • <strong>Tamanho final 5 x 5 cm:</strong> A face do seu bóton no frigorífico mede exatamente 5 x 5 cm e permanece 100% nítida e segura.
                 </p>
                 <p className="leading-relaxed text-atelier-600">
-                  • <strong>5,0 cm interno:</strong> A sua foto principal permanece 100% nítida e segura, sem cortes de rostos.
+                  • <strong>Margem de dobra:</strong> O fundo borrado preenche toda a borda dobrada da prensa, garantindo que nenhum detalhe ou rosto da sua foto seja cortado.
                 </p>
               </div>
 
