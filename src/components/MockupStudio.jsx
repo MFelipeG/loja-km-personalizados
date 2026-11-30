@@ -286,7 +286,7 @@ export default function MockupStudio({
                   <div className="relative aspect-square sm:aspect-4/3 w-full overflow-hidden bg-atelier-100">
                     <img
                       src={card.img}
-                      alt={card.title}
+                      alt={`Bóton Ímã Personalizado 5x5 cm - ${card.title}`}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60" />

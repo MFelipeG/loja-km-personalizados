@@ -68,11 +68,11 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
             </div>
 
             <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-extrabold text-brand-dark tracking-tight leading-[1.15] break-words">
-              As suas memórias mais queridas em <span className="text-brand italic font-normal">bótons ímãs</span> de alta qualidade.
+              As suas memórias mais queridas em <span className="text-brand italic font-normal">bótons ímãs</span> para frigorífico.
             </h1>
 
             <p className="text-base sm:text-lg text-atelier-700 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Eternizamos os seus momentos em <strong>bótons ímãs quadrados (5 x 5 cm)</strong> com laminação brilhante e fixação reforçada para frigorífico. A nossa tecnologia com fundo borrado preserva toda a área útil da foto, garantindo que nenhum detalhe seja cortado na prensa!
+              Eternizamos os seus momentos em <strong>bótons ímãs quadrados (5 x 5 cm)</strong> com laminação brilhante e fixação reforçada para frigorífico em Portugal. A nossa tecnologia com fundo borrado preserva toda a área útil da foto, garantindo que nenhum detalhe seja cortado na prensa!
             </p>
 
             {/* Trust Badges */}
@@ -165,7 +165,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
                   <div className="absolute inset-2.5 rounded-xl overflow-hidden border border-white/50 shadow-inner">
                     <img
                       src="/assets/sample-family.jpg"
-                      alt="Família"
+                      alt="Bóton Ímã Quadrado de Família e Bebé para Frigorífico 5x5 cm"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -184,7 +184,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
                   <div className="absolute inset-2.5 rounded-xl overflow-hidden border border-white/50 shadow-inner">
                     <img
                       src="/assets/sample-couple.jpg"
-                      alt="Casal"
+                      alt="Bóton Ímã Personalizado Romântico de Casal e Namorados 5x5 cm"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -203,7 +203,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
                   <div className="absolute inset-2.5 rounded-xl overflow-hidden border border-white/50 shadow-inner">
                     <img
                       src="/assets/sample-pet.jpg"
-                      alt="Pet Fofo"
+                      alt="Bóton Ímã de Fotos de Animais e Pets para Frigorífico 5x5 cm"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -222,7 +222,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
                   <div className="absolute inset-2.5 rounded-xl overflow-hidden border border-white/50 shadow-inner">
                     <img
                       src="/assets/sample-travel.jpg"
-                      alt="Viagens"
+                      alt="Bóton Ímã de Fotos de Viagens e Férias 5x5 cm"
                       className="w-full h-full object-cover"
                     />
                   </div>

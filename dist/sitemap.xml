@@ -3,34 +3,66 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://kmpersonalisados.art/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
       <image:loc>https://kmpersonalisados.art/assets/banner-km.jpg</image:loc>
-      <image:title>KM Personalizados - Bótons Ímãs Quadrados de Fotos de Alta Qualidade</image:title>
-      <image:caption>Ateliê de Bótons Ímãs Quadrados Personalizados em Portugal</image:caption>
+      <image:title>KM Personalizados - Bótons Ímãs Quadrados de Fotos (5x5 cm)</image:title>
+      <image:caption>Bótons ímãs personalizados de fotos para frigorífico em Portugal</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://kmpersonalisados.art/assets/logo-km.jpg</image:loc>
-      <image:title>Logótipo Oficial KM Personalizados</image:title>
+      <image:title>Logótipo Oficial KM Personalizados Portugal</image:title>
+      <image:caption>Ateliê de Bótons e Ímanes Personalizados de Fotos</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://kmpersonalisados.art/assets/sample-baby.jpg</image:loc>
+      <image:title>Bótons Ímãs para Bebé e Mesversários</image:title>
+      <image:caption>Lembrancinhas de bebé e fotos no frigorífico</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://kmpersonalisados.art/assets/sample-pet.jpg</image:loc>
+      <image:title>Bótons Ímãs de Animais e Pets no Frigorífico</image:title>
+      <image:caption>Ímãs personalizados com fotos de cães e gatos</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://kmpersonalisados.art/assets/sample-travel.jpg</image:loc>
+      <image:title>Bótons Ímãs de Fotos de Viagens e Férias</image:title>
+      <image:caption>Recordações de viagem em íman de alta qualidade</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://kmpersonalisados.art/assets/sample-couple.jpg</image:loc>
+      <image:title>Bótons Ímãs Românticos para Casais e Bodas</image:title>
+      <image:caption>Presente personalizado para namorados e casamentos</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://kmpersonalisados.art/assets/sample-gift.jpg</image:loc>
+      <image:title>Kits de Presente com Caixa Decorada e Bótons Ímãs</image:title>
+      <image:caption>Conjuntos presenteáveis com embalagem e laço de cetim</image:caption>
     </image:image>
   </url>
   <url>
     <loc>https://kmpersonalisados.art/#kits</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://kmpersonalisados.art/#estudio</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://kmpersonalisados.art/#depoimentos</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
     <loc>https://kmpersonalisados.art/#faq</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

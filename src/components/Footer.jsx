@@ -15,7 +15,7 @@ export default function Footer({ settings, onOpenAdmin, onOpenTerms }) {
               <div className="w-12 h-12 rounded-full overflow-hidden border border-brand-light/20 shrink-0">
                 <img
                   src="/assets/logo-km.jpg"
-                  alt="KM Personalizados"
+                  alt="KM Personalizados - Bótons Ímãs Quadrados de Fotos Portugal"
                   className="w-full h-full object-cover"
                 />
               </div>

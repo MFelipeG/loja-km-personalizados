@@ -47,7 +47,7 @@ export default function KitsPricing({ kits, onSelectKit }) {
             <span>Preços & Promoções Especiais</span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-brand-dark">
-            Tabela de Valores
+            Kits & Preços de Bótons Ímãs
           </h2>
           <p className="text-atelier-600 text-sm sm:text-base">
             Produzidos com papel fotográfico premium, proteção brilhante e ímã de alta aderência. Escolha o seu kit ou personalize a sua quantidade exata!

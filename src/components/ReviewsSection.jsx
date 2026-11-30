@@ -114,7 +114,7 @@ export default function ReviewsSection() {
               <span>Prova Social Real</span>
             </div>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold text-brand-dark">
-              Quem Já Recebeu e Amou
+              Avaliações de Quem Já Recebeu os Bótons Ímãs
             </h2>
             <div className="flex items-center gap-2 pt-1">
               <div className="flex text-amber-500">

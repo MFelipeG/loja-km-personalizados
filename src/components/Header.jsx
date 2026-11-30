@@ -15,7 +15,7 @@ export default function Header({
           <div className="relative w-10 h-10 sm:w-13 sm:h-13 rounded-full overflow-hidden shrink-0 group-hover:scale-105 transition-transform border border-brand/15 shadow-xs">
             <img
               src="/assets/logo-km.jpg"
-              alt="KM Personalizados"
+              alt="KM Personalizados - Bótons Ímãs e Fotos para Frigorífico Portugal"
               className="w-full h-full object-cover"
             />
           </div>
