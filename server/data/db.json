@@ -152,33 +152,6 @@
       ],
       "status": "approved",
       "createdAt": "2026-11-24T18:00:00Z"
-    },
-    {
-      "id": "rev-1",
-      "name": "Mariana Silva",
-      "rating": 5,
-      "comment": "Ficaram perfeitos na minha geladeira! A qualidade da foto e o brilho do acabamento são surreais. Já vou pedir mais para presentear minha mãe.",
-      "photoUrl": "/assets/logo-km.jpg",
-      "status": "approved",
-      "createdAt": "2026-11-15T14:20:00Z"
-    },
-    {
-      "id": "rev-2",
-      "name": "Carlos Eduardo",
-      "rating": 5,
-      "comment": "Chegou super rápido e muito bem embalado. O ímã tem uma força excelente, não escorrega de jeito nenhum. Recomendo de olhos fechados!",
-      "photoUrl": null,
-      "status": "approved",
-      "createdAt": "2026-11-18T10:15:00Z"
-    },
-    {
-      "id": "rev-3",
-      "name": "Beatriz Santos",
-      "rating": 5,
-      "comment": "Amei a borda borrada! Nenhuma foto cortou rosto ou detalhes importantes. Atendimento pelo WhatsApp nota 1000!",
-      "photoUrl": null,
-      "status": "approved",
-      "createdAt": "2026-11-20T18:40:00Z"
     }
   ]
 }

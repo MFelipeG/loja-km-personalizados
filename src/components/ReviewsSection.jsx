@@ -22,7 +22,11 @@ export default function ReviewsSection() {
       const res = await fetch('/api/reviews');
       if (res.ok) {
         const data = await res.json();
-        setReviews(data);
+        // Keep only real approved reviews (filter out any old mock placeholders)
+        const realReviews = (Array.isArray(data) ? data : []).filter(
+          (r) => r.id !== 'rev-1' && r.id !== 'rev-2' && r.id !== 'rev-3'
+        );
+        setReviews(realReviews);
       }
     } catch (err) {
       console.warn('Erro ao carregar avaliações:', err);

@@ -149,7 +149,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     }
   };
 
-  // Fetch all reviews for moderation
+  // Fetch all reviews for moderation with smart local backup sync
   const fetchReviews = async (authToken = token) => {
     if (!authToken) return;
     setLoadingReviews(true);
@@ -158,8 +158,48 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
-        const data = await res.json();
-        setReviews(data);
+        let data = await res.json();
+
+        // Check if there is a local admin backup with reviews that the server lost on restart
+        const backupRaw = localStorage.getItem('km_admin_reviews_backup');
+        if (backupRaw) {
+          try {
+            const backupList = JSON.parse(backupRaw);
+            if (Array.isArray(backupList) && backupList.length > 0) {
+              const serverIds = new Set(data.map((r) => r.id));
+              // Filter out old mock reviews (rev-1, rev-2, rev-3)
+              const cleanBackupList = backupList.filter(
+                (r) => r.id !== 'rev-1' && r.id !== 'rev-2' && r.id !== 'rev-3'
+              );
+              const missing = cleanBackupList.filter((r) => !serverIds.has(r.id));
+
+              if (missing.length > 0) {
+                console.log('Restoring missing reviews from local admin backup:', missing.length);
+                const syncRes = await fetch('/api/admin/reviews/sync', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${authToken}`
+                  },
+                  body: JSON.stringify({ backupReviews: cleanBackupList })
+                });
+                if (syncRes.ok) {
+                  const syncData = await syncRes.json();
+                  data = syncData.reviews || data;
+                }
+              }
+            }
+          } catch (e) {
+            console.error('Error checking review backup:', e);
+          }
+        }
+
+        // Keep local backup clean without placeholder reviews
+        const cleanData = data.filter(
+          (r) => r.id !== 'rev-1' && r.id !== 'rev-2' && r.id !== 'rev-3'
+        );
+        localStorage.setItem('km_admin_reviews_backup', JSON.stringify(cleanData));
+        setReviews(cleanData);
       }
     } catch (err) {
       console.error('Error fetching reviews:', err);
@@ -586,7 +626,13 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
-        fetchReviews();
+        // Also remove from local backup so it NEVER restores
+        const updated = reviews.filter((r) => r.id !== id);
+        localStorage.setItem('km_admin_reviews_backup', JSON.stringify(updated));
+        setReviews(updated);
+        alert('Avaliação eliminada com sucesso.');
+      } else {
+        alert('Erro ao eliminar avaliação.');
       }
     } catch (err) {
       alert('Erro ao eliminar avaliação: ' + err.message);

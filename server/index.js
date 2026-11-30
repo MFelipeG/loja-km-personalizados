@@ -99,31 +99,19 @@ const defaultDb = {
   orders: [],
   reviews: [
     {
-      id: 'rev-1',
-      name: 'Joana Ferreira',
+      id: 'rev-cleyson',
+      name: 'cleyson almeida',
       rating: 5,
-      comment: 'Ficaram espetaculares no nosso frigorífico! As cores são super vivas e a borda borrada fica super profissional, não cortou nada das fotos dos meus filhos.',
-      photoUrl: '/assets/sample-family.jpg',
+      comment: 'Excelente trabalho! Ficamos encantados com tamanho capricho',
+      origin: 'google',
+      badge: 'Avaliação no Google',
+      photoUrl: '/uploads/cleyson-1.jpg',
+      photos: [
+        '/uploads/cleyson-1.jpg',
+        '/uploads/cleyson-2.jpg'
+      ],
       status: 'approved',
-      createdAt: '2026-11-18T14:20:00Z'
-    },
-    {
-      id: 'rev-2',
-      name: 'Tiago Mendes',
-      rating: 5,
-      comment: 'Aproveitei a promoção de inauguração de 5+1 de brinde. Chegou rápido via CTT Registado e muito bem embalado com plástico bolha. Recomendo!',
-      photoUrl: '/assets/sample-couple.jpg',
-      status: 'approved',
-      createdAt: '2026-11-20T10:15:00Z'
-    },
-    {
-      id: 'rev-3',
-      name: 'Inês Albuquerque',
-      rating: 5,
-      comment: 'O ímã tem uma força excelente, não desliza no frigorífico de forma alguma. O atendimento no WhatsApp foi cinco estrelas!',
-      photoUrl: '/assets/sample-pet.jpg',
-      status: 'approved',
-      createdAt: '2026-11-21T18:40:00Z'
+      createdAt: '2026-11-24T18:00:00Z'
     }
   ]
 };
@@ -732,6 +720,33 @@ app.put('/api/admin/reviews/:id', authAdmin, uploadMulti, (req, res) => {
   } catch (err) {
     console.error('Error updating review:', err);
     res.status(500).json({ error: 'Erro ao atualizar avaliação: ' + err.message });
+  }
+});
+
+// 16c. Reviews: Admin Sync / Restore Reviews from Admin Backup
+app.post('/api/admin/reviews/sync', authAdmin, (req, res) => {
+  try {
+    const { backupReviews } = req.body;
+    if (!Array.isArray(backupReviews)) {
+      return res.status(400).json({ error: 'backupReviews must be an array' });
+    }
+    const db = getDb();
+    let updated = false;
+    for (const bRev of backupReviews) {
+      if (!bRev || !bRev.id) continue;
+      const exists = db.reviews.some(r => r.id === bRev.id);
+      if (!exists) {
+        db.reviews.unshift(bRev);
+        updated = true;
+      }
+    }
+    if (updated) {
+      saveDb(db);
+    }
+    res.json({ success: true, reviews: db.reviews });
+  } catch (err) {
+    console.error('Error syncing reviews:', err);
+    res.status(500).json({ error: 'Erro ao sincronizar avaliações.' });
   }
 });
 
