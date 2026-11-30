@@ -15,7 +15,11 @@ import {
   Eye,
   Layers,
   RotateCw,
-  Gift
+  Gift,
+  Heart,
+  Compass,
+  MessageCircle,
+  Check
 } from 'lucide-react';
 import { saveDraftPhotos, getDraftPhotos } from '../utils/storage';
 
@@ -175,6 +179,65 @@ export default function MockupStudio({
     setTilt({ x: 0, y: 0 });
   };
 
+  // Inspiração de Kits Populares para os Clientes
+  const inspirationCards = [
+    {
+      id: 'bebe',
+      tag: 'Mais Emocionante',
+      tagColor: 'bg-rose-100 text-rose-800 border-rose-200',
+      title: 'Bebé & Família',
+      desc: 'Mesversários, pezinhos e a evolução dos pequenos mês a mês.',
+      img: '/uploads/cleyson-1.jpg',
+      badgeIcon: Heart
+    },
+    {
+      id: 'pets',
+      tag: 'Amor de 4 Patas',
+      tagColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      title: 'Patudos & Pets',
+      desc: 'O olhar fofo do seu cãozinho ou gatinho para alegrar todos os dias.',
+      img: '/assets/sample-pet.jpg',
+      badgeIcon: Sparkles
+    },
+    {
+      id: 'viagens',
+      tag: 'Recordações',
+      tagColor: 'bg-sky-100 text-sky-800 border-sky-200',
+      title: 'Viagens & Férias',
+      desc: 'Pores do sol, cidades e férias de verão que merecem ser relembradas.',
+      img: '/assets/sample-travel.jpg',
+      badgeIcon: Compass
+    },
+    {
+      id: 'casal',
+      tag: 'Romântico',
+      tagColor: 'bg-violet-100 text-violet-800 border-violet-200',
+      title: 'Casais & Datas Especiais',
+      desc: 'Namorados, bodas, casamentos e momentos a dois eternizados.',
+      img: '/assets/sample-couple.jpg',
+      badgeIcon: Heart
+    },
+    {
+      id: 'presente',
+      tag: 'Pronto a Entregar',
+      tagColor: 'bg-amber-100 text-amber-900 border-amber-200',
+      title: 'Kits para Presentear',
+      desc: 'Surpreenda avós, padrinhos ou amigos com caixa decorada e laço.',
+      img: '/uploads/cleyson-2.jpg',
+      badgeIcon: Gift
+    }
+  ];
+
+  const scrollToUpload = () => {
+    const el = document.getElementById('area-upload');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    setTimeout(() => {
+      fileInputRef.current?.click();
+    }, 280);
+  };
+
   return (
     <section id="estudio" className="py-16 md:py-24 bg-atelier-50 border-b border-atelier-200/80 w-full max-w-full overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
@@ -191,6 +254,66 @@ export default function MockupStudio({
           <p className="text-atelier-600 text-sm sm:text-base">
             Envie as suas fotografias, verifique a resolução automática e veja o resultado realista em 3D antes de encomendar.
           </p>
+        </div>
+
+        {/* Ideias para Presentear & Momentos Inesquecíveis */}
+        <div className="mb-10 max-w-6xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-brand uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Inspiração & Temas Mais Pedidos</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-serif font-bold text-brand-dark mt-0.5">
+                Ideias para se Inspirar e Criar o Seu Kit
+              </h3>
+            </div>
+            <p className="text-xs text-atelier-500 font-medium">
+              💡 Toque em qualquer ideia para subir as suas fotos e personalizar
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+            {inspirationCards.map((card) => {
+              const IconComponent = card.badgeIcon;
+              return (
+                <div
+                  key={card.id}
+                  onClick={scrollToUpload}
+                  className="group bg-white rounded-2xl border border-atelier-200 overflow-hidden shadow-xs hover:shadow-md hover:border-brand/40 transition-all cursor-pointer flex flex-col justify-between"
+                  title="Clique para personalizar com este tema"
+                >
+                  <div className="relative aspect-square sm:aspect-4/3 w-full overflow-hidden bg-atelier-100">
+                    <img
+                      src={card.img}
+                      alt={card.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60" />
+                    <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold border backdrop-blur-xs flex items-center gap-1 shadow-xs ${card.tagColor}`}>
+                      <IconComponent className="w-2.5 h-2.5" />
+                      {card.tag}
+                    </span>
+                  </div>
+                  
+                  <div className="p-3 flex-1 flex flex-col justify-between space-y-2">
+                    <div>
+                      <h4 className="font-bold text-xs sm:text-sm text-brand-dark leading-snug group-hover:text-brand transition-colors">
+                        {card.title}
+                      </h4>
+                      <p className="text-[11px] text-atelier-600 line-clamp-2 mt-1 leading-relaxed">
+                        {card.desc}
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-atelier-100 flex items-center justify-between text-[11px] font-bold text-brand group-hover:underline">
+                      <span>Personalizar</span>
+                      <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Progress & Target Banner */}
@@ -271,8 +394,61 @@ export default function MockupStudio({
           {/* Left Column: Upload Box, Thumbnails & Controls */}
           <div className="lg:col-span-7 space-y-6">
             
+            {/* Selo de Verificação Humana & Garantia do Atelier */}
+            <div className="bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 rounded-3xl p-5 border border-amber-200/80 shadow-xs space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-800 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5 text-amber-700" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm sm:text-base text-brand-dark leading-tight flex items-center gap-1.5">
+                    Garantia de Qualidade & Capricho Artesanal
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200">
+                      100% Seguro
+                    </span>
+                  </h4>
+                  <p className="text-[11px] sm:text-xs text-atelier-600">
+                    O seu pedido é cuidado individualmente antes de ir para a impressora.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
+                <div className="p-2.5 rounded-xl bg-white/95 border border-amber-100 shadow-2xs space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-brand-dark text-[11px]">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Revisão Humana</span>
+                  </div>
+                  <p className="text-[10.5px] text-atelier-600 leading-snug">
+                    Verificamos cortes e nitidez. Se houver algo a melhorar, avisamos no WhatsApp.
+                  </p>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white/95 border border-amber-100 shadow-2xs space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-brand-dark text-[11px]">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Manta Forte 0.8mm</span>
+                  </div>
+                  <p className="text-[10.5px] text-atelier-600 leading-snug">
+                    Fixa firme na porta da geladeira. Não escorrega ao fechar e não risca.
+                  </p>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white/95 border border-amber-100 shadow-2xs space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-brand-dark text-[11px]">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Laminação Brilho</span>
+                  </div>
+                  <p className="text-[10.5px] text-atelier-600 leading-snug">
+                    Proteção total contra respingos e vapor da cozinha. Cores vivas para sempre.
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {/* Upload Dropzone */}
             <div
+              id="area-upload"
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
@@ -304,6 +480,33 @@ export default function MockupStudio({
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Verificação de resolução automática</span>
               </div>
+            </div>
+
+            {/* Alternativa: Envio de Fotos por WhatsApp */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-atelier-200 shadow-2xs text-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <MessageCircle className="w-4 h-4 fill-current" />
+                </div>
+                <div className="text-left">
+                  <span className="font-bold text-brand-dark block">
+                    Está com pressa ou prefere enviar fotos pelo WhatsApp?
+                  </span>
+                  <span className="text-[11px] text-atelier-600">
+                    A nossa equipa faz a montagem para você aprovar em minutos!
+                  </span>
+                </div>
+              </div>
+              <a
+                href={`https://wa.me/${settings?.whatsapp || '351965639401'}?text=${encodeURIComponent('Olá! Gostaria de pedir ajuda para encomendar os meus bótons ímãs e enviar as minhas fotos por aqui.')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="shrink-0 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+              >
+                <span>Falar no WhatsApp</span>
+                <ArrowRight className="w-3 h-3" />
+              </a>
             </div>
 
             {/* Thumbnail Carousel / Grid */}
