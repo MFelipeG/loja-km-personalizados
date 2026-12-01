@@ -31,9 +31,12 @@ import {
   Shield,
   Gift,
   Pencil,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Cloud,
+  CloudOff
 } from 'lucide-react';
 import A4PrintModal from './A4PrintModal';
+import { compressImageToDataUrl } from '../utils/imageCompress';
 
 export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   if (!isOpen) return null;
@@ -127,6 +130,43 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const [currentAdminUser, setCurrentAdminUser] = useState('admin');
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSavedMessage, setSettingsSavedMessage] = useState('');
+  const [cloudStatus, setCloudStatus] = useState({ enabled: false, lastLoadAt: null, lastSyncAt: null, error: null });
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  const fetchCloudStatus = async (authToken = token) => {
+    if (!authToken) return;
+    try {
+      const res = await fetch('/api/admin/cloud-status', {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCloudStatus(data);
+      }
+    } catch {}
+  };
+
+  const handleManualCloudSync = async () => {
+    if (!token) return;
+    setSyncingCloud(true);
+    try {
+      const res = await fetch('/api/admin/cloud-sync', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.status) setCloudStatus(data.status);
+      if (data.success) {
+        alert('☁️ Banco de dados salvo na nuvem (Google Drive) com sucesso!');
+      } else {
+        alert(data.error || 'Ainda falta atualizar o Google Apps Script para ativar a nuvem.');
+      }
+    } catch (err) {
+      alert('Erro ao testar nuvem: ' + err.message);
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
 
   // Fetch admin orders
   const fetchOrders = async (authToken = token) => {
@@ -256,7 +296,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     }
   };
 
-  // Handle create manual review (e.g. Google Reviews - up to 3 photos)
+  // Handle create manual review (e.g. Google Reviews - up to 3 compressed persistent photos)
   const handleCreateManualReview = async (e) => {
     e.preventDefault();
     if (!newReviewName.trim() || !newReviewComment.trim()) {
@@ -272,8 +312,8 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       formData.append('origin', newReviewOrigin);
       formData.append('badge', newReviewOrigin === 'google' ? 'Avaliação no Google' : 'Compra Verificada');
       if (newReviewPhotoFiles && newReviewPhotoFiles.length > 0) {
-        newReviewPhotoFiles.forEach((f) => formData.append('photos', f));
-        formData.append('photo', newReviewPhotoFiles[0]);
+        const compressed = await Promise.all(newReviewPhotoFiles.map((f) => compressImageToDataUrl(f, 950, 0.84)));
+        formData.append('photoDataUrls', JSON.stringify(compressed));
       }
 
       const res = await fetch('/api/admin/reviews', {
@@ -290,6 +330,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         setNewReviewPhotoPreviews([]);
         setIsAddingReview(false);
         fetchReviews(token);
+        fetchCloudStatus(token);
         alert('Avaliação adicionada com sucesso e já publicada no site!');
       } else {
         const err = await res.json().catch(() => ({}));
@@ -339,9 +380,10 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       formData.append('badge', editReviewOrigin === 'google' ? 'Avaliação no Google' : 'Compra Verificada');
       formData.append('existingPhotos', JSON.stringify(editReviewExistingPhotos));
 
-      editReviewNewPhotoFiles.forEach((file) => {
-        formData.append('photos', file);
-      });
+      if (editReviewNewPhotoFiles.length > 0) {
+        const compressed = await Promise.all(editReviewNewPhotoFiles.map((f) => compressImageToDataUrl(f, 950, 0.84)));
+        formData.append('photoDataUrls', JSON.stringify(compressed));
+      }
 
       const res = await fetch(`/api/admin/reviews/${editingReview.id}`, {
         method: 'PUT',
@@ -352,6 +394,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       if (res.ok) {
         setEditingReview(null);
         fetchReviews(token);
+        fetchCloudStatus(token);
         alert('Depoimento e fotos atualizados com sucesso!');
       } else {
         const err = await res.json().catch(() => ({}));
@@ -364,14 +407,53 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     }
   };
 
-  // Addons / Embalagens handlers
-  const fetchAddons = async () => {
+  // Addons / Embalagens handlers with smart backup sync
+  const fetchAddons = async (authToken = token) => {
     setLoadingAddons(true);
     try {
-      const res = await fetch('/api/addons');
+      const res = await fetch(authToken ? '/api/admin/addons' : '/api/addons', {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
+      });
       if (res.ok) {
-        const data = await res.json();
-        setAddons(Array.isArray(data) ? data : []);
+        let data = await res.json();
+        data = Array.isArray(data) ? data : [];
+
+        if (authToken) {
+          const backupRaw = localStorage.getItem('km_admin_addons_backup');
+          if (backupRaw) {
+            try {
+              const backupList = JSON.parse(backupRaw);
+              if (Array.isArray(backupList) && backupList.length > 0) {
+                const serverIds = new Set(data.map((a) => a.id));
+                const cleanBackup = backupList.filter(
+                  (a) => !['addon-caixa-rosa', 'addon-sacola-rosa', 'addon-saco-organza'].includes(a.id)
+                );
+                const missing = cleanBackup.filter((a) => !serverIds.has(a.id));
+                if (missing.length > 0) {
+                  const syncRes = await fetch('/api/admin/addons/sync', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify({ backupAddons: cleanBackup })
+                  });
+                  if (syncRes.ok) {
+                    const syncData = await syncRes.json();
+                    data = syncData.addons || data;
+                  }
+                }
+              }
+            } catch {}
+          }
+          const cleanAddons = data.filter(
+            (a) => !['addon-caixa-rosa', 'addon-sacola-rosa', 'addon-saco-organza'].includes(a.id)
+          );
+          localStorage.setItem('km_admin_addons_backup', JSON.stringify(cleanAddons));
+          setAddons(cleanAddons);
+        } else {
+          setAddons(data);
+        }
       }
     } catch (err) {
       console.error('Error fetching addons:', err);
@@ -393,7 +475,10 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       formData.append('price', Number(newAddonPrice) || 0);
       if (newAddonSheetItem) formData.append('sheetItemName', newAddonSheetItem.trim());
       if (newAddonDesc) formData.append('description', newAddonDesc.trim());
-      if (newAddonImageFile) formData.append('image', newAddonImageFile);
+      if (newAddonImageFile) {
+        const compressed = await compressImageToDataUrl(newAddonImageFile, 900, 0.84);
+        formData.append('imageDataUrl', compressed);
+      }
 
       const res = await fetch('/api/admin/addons', {
         method: 'POST',
@@ -409,7 +494,8 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         setNewAddonImageFile(null);
         setNewAddonImagePreview(null);
         setIsAddingAddon(false);
-        fetchAddons();
+        fetchAddons(token);
+        fetchCloudStatus(token);
         alert('Embalagem / Produto Adicional guardado com sucesso!');
       } else {
         const err = await res.json().catch(() => ({}));
@@ -430,7 +516,10 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
-        setAddons((prev) => prev.filter((a) => a.id !== id));
+        const updated = addons.filter((a) => a.id !== id);
+        localStorage.setItem('km_admin_addons_backup', JSON.stringify(updated));
+        setAddons(updated);
+        fetchCloudStatus(token);
       } else {
         alert('Erro ao excluir item.');
       }
@@ -450,7 +539,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         body: JSON.stringify({ active: !currentActive })
       });
       if (res.ok) {
-        fetchAddons();
+        fetchAddons(token);
       }
     } catch (err) {
       console.error('Error toggling addon:', err);
@@ -487,7 +576,8 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       formData.append('description', editAddonDesc.trim());
       formData.append('removeImage', editAddonRemoveImage ? 'true' : 'false');
       if (editAddonImageFile) {
-        formData.append('image', editAddonImageFile);
+        const compressed = await compressImageToDataUrl(editAddonImageFile, 900, 0.84);
+        formData.append('imageDataUrl', compressed);
       }
 
       const res = await fetch(`/api/admin/addons/${editingAddon.id}`, {
@@ -498,7 +588,8 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
 
       if (res.ok) {
         setEditingAddon(null);
-        fetchAddons();
+        fetchAddons(token);
+        fetchCloudStatus(token);
         alert('Embalagem / Produto Adicional atualizado com sucesso!');
       } else {
         const err = await res.json().catch(() => ({}));
@@ -517,7 +608,8 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       fetchReviews(token);
       fetchSettings();
       fetchStock(token);
-      fetchAddons();
+      fetchAddons(token);
+      fetchCloudStatus(token);
     }
   }, [token]);
 
@@ -546,7 +638,8 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         fetchReviews(data.token);
         fetchSettings();
         fetchStock(data.token);
-        fetchAddons();
+        fetchAddons(data.token);
+        fetchCloudStatus(data.token);
       } else {
         const err = await res.json().catch(() => ({}));
         setLoginError(err.error || 'Utilizador ou palavra-passe incorretos.');
@@ -853,6 +946,47 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
               >
                 <Gift className="w-4 h-4 shrink-0" />
                 <span>Embalagens & Extras ({addons.length})</span>
+              </button>
+            </div>
+
+            {/* Cloud Persistence Status Strip */}
+            <div
+              className={`px-3 sm:px-6 py-1.5 border-b text-[11px] flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+                cloudStatus.enabled
+                  ? 'bg-emerald-50/90 border-emerald-200/80 text-emerald-900'
+                  : 'bg-amber-50/90 border-amber-200/80 text-amber-900'
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                {cloudStatus.enabled ? (
+                  <>
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      <strong>Nuvem Google Drive Ativa:</strong> depoimentos, fotos e embalagens salvos permanentemente.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <CloudOff className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>
+                      <strong>Atenção (Nuvem):</strong> atualize o <code>Código.gs</code> no Apps Script para que nada se perca quando o servidor reiniciar.
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleManualCloudSync}
+                disabled={syncingCloud}
+                className={`px-2.5 py-0.5 rounded-lg font-bold text-[10px] border transition-colors cursor-pointer flex items-center gap-1 ${
+                  cloudStatus.enabled
+                    ? 'bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                    : 'bg-amber-600 border-amber-700 text-white hover:bg-amber-700'
+                }`}
+              >
+                <RefreshCw className={`w-3 h-3 ${syncingCloud ? 'animate-spin' : ''}`} />
+                <span>{syncingCloud ? 'A sincronizar...' : cloudStatus.enabled ? 'Sincronizar Nuvem' : 'Testar & Ativar Nuvem'}</span>
               </button>
             </div>
 
@@ -1257,13 +1391,25 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                                 {pList.map((p, idx) => (
                                   <a
                                     key={idx}
-                                    href={p}
-                                    target="_blank"
+                                    href={p && p.startsWith('data:') ? undefined : p}
+                                    target={p && p.startsWith('data:') ? undefined : '_blank'}
                                     rel="noreferrer"
-                                    className="w-10 h-10 rounded-lg overflow-hidden border border-atelier-200 hover:border-brand shrink-0 block group relative shadow-2xs"
-                                    title="Ver foto em tamanho real"
+                                    className="w-10 h-10 rounded-lg overflow-hidden border border-atelier-200 hover:border-brand shrink-0 block group relative shadow-2xs bg-atelier-100"
+                                    title="Foto do depoimento"
                                   >
-                                    <img src={p} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                                    <img
+                                      src={p}
+                                      alt={`Foto ${idx + 1}`}
+                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                      onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                        const badge = e.currentTarget.parentElement.querySelector('.broken-flag');
+                                        if (badge) badge.classList.remove('hidden');
+                                      }}
+                                    />
+                                    <span className="broken-flag hidden absolute inset-0 flex items-center justify-center bg-amber-100 text-amber-800 text-[8px] font-bold text-center leading-tight p-0.5">
+                                      Reenviar
+                                    </span>
                                   </a>
                                 ))}
                                 <span className="text-[10px] text-atelier-400 font-medium">({pList.length} {pList.length === 1 ? 'foto' : 'fotos'})</span>

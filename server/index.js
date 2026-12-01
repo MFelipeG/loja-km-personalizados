@@ -90,7 +90,8 @@ const defaultDb = {
       { id: 'botons-redondos', title: 'Bótons Redondos Clássicos', description: 'O clássico bóton americano com alfinete de segurança e acabamento espelhado.', icon: 'Circle' },
       { id: 'chaveiros-acrilico', title: 'Chaveiros Acrílicos com Foto', description: 'Chaveiros transparentes em acrílico resistente com a sua foto frente e verso.', icon: 'Key' },
       { id: 'imas-polaroid', title: 'Ímãs Estilo Polaroid Vintage', description: 'Ímãs retangulares com borda branca retrô e legenda personalizada.', icon: 'Camera' }
-    ]
+    ],
+    addons: []
   },
   admin: {
     username: 'admin',
@@ -123,6 +124,9 @@ if (!fs.existsSync(dbPath)) {
   try {
     const existing = JSON.parse(fs.readFileSync(dbPath, 'utf-8'));
     existing.settings = { ...defaultDb.settings, ...existing.settings };
+    if (!Array.isArray(existing.settings.addons)) {
+      existing.settings.addons = [];
+    }
     existing.settings.whatsapp = '351965639401';
     existing.settings.email = 'kmpersonalisados@gmail.com';
     existing.settings.currency = '€';
@@ -132,6 +136,16 @@ if (!fs.existsSync(dbPath)) {
     fs.writeFileSync(dbPath, JSON.stringify(existing, null, 2), 'utf-8');
   } catch {}
 }
+
+const CLOUD_DB_SECRET = process.env.CLOUD_DB_SECRET || 'km-cloud-db-2026-pt';
+let cloudSyncStatus = {
+  enabled: false,
+  lastLoadAt: null,
+  lastSyncAt: null,
+  error: 'Aguardando atualização do Apps Script'
+};
+let cloudLoadPromise = null;
+let cloudSyncTimer = null;
 
 function getDb() {
   try {
@@ -143,13 +157,137 @@ function getDb() {
   }
 }
 
-function saveDb(data) {
+function saveLocalDb(data) {
   try {
     fs.writeFileSync(dbPath, JSON.stringify(data, null, 2), 'utf-8');
   } catch (err) {
-    console.error('Error saving DB:', err);
+    console.error('Error saving local DB:', err);
   }
 }
+
+async function syncDbToCloud(data) {
+  const webhookUrl = data?.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
+  if (!webhookUrl) return { success: false, error: 'Webhook URL missing' };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'saveDb',
+        key: CLOUD_DB_SECRET,
+        db: data
+      }),
+      redirect: 'follow',
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const text = await res.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      cloudSyncStatus.enabled = false;
+      cloudSyncStatus.error = 'Apps Script ainda não atualizado para Banco na Nuvem';
+      return { success: false, error: cloudSyncStatus.error };
+    }
+    if (parsed && parsed.success) {
+      cloudSyncStatus.enabled = true;
+      cloudSyncStatus.lastSyncAt = new Date().toISOString();
+      cloudSyncStatus.error = null;
+      return { success: true, savedAt: cloudSyncStatus.lastSyncAt };
+    }
+    cloudSyncStatus.error = parsed?.error || 'Resposta inesperada do Google Apps Script';
+    return { success: false, error: cloudSyncStatus.error };
+  } catch (err) {
+    cloudSyncStatus.error = err.message;
+    return { success: false, error: err.message };
+  }
+}
+
+function saveDb(data) {
+  saveLocalDb(data);
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => {
+    syncDbToCloud(data).catch(() => {});
+  }, 400);
+}
+
+async function saveDbAndSync(data) {
+  saveLocalDb(data);
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  await syncDbToCloud(data);
+}
+
+async function loadDbFromCloud() {
+  const local = getDb();
+  const webhookUrl = local?.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
+  if (!webhookUrl) return;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const url = `${webhookUrl}?action=loadDb&key=${encodeURIComponent(CLOUD_DB_SECRET)}`;
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const text = await res.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      cloudSyncStatus.enabled = false;
+      cloudSyncStatus.error = 'Apps Script ainda não atualizado para Banco na Nuvem';
+      return;
+    }
+
+    if (parsed && parsed.success) {
+      cloudSyncStatus.enabled = true;
+      cloudSyncStatus.lastLoadAt = new Date().toISOString();
+      cloudSyncStatus.error = null;
+
+      if (parsed.empty) {
+        // First initialization: push local DB to Google Drive
+        await syncDbToCloud(local);
+        return;
+      }
+
+      if (parsed.db && typeof parsed.db === 'object') {
+        const cloudDb = parsed.db;
+        const merged = { ...local };
+        if (Array.isArray(cloudDb.reviews)) merged.reviews = cloudDb.reviews;
+        if (Array.isArray(cloudDb.orders)) merged.orders = cloudDb.orders;
+        if (cloudDb.admin && cloudDb.admin.passwordHash) merged.admin = cloudDb.admin;
+        if (cloudDb.settings && typeof cloudDb.settings === 'object') {
+          merged.settings = {
+            ...local.settings,
+            ...cloudDb.settings,
+            addons: Array.isArray(cloudDb.settings.addons) ? cloudDb.settings.addons : []
+          };
+        }
+        saveLocalDb(merged);
+        console.log('☁️ Banco de dados restaurado da nuvem (Google Drive) com sucesso!');
+      }
+    } else {
+      cloudSyncStatus.error = parsed?.error || 'Erro ao carregar da nuvem';
+    }
+  } catch (err) {
+    cloudSyncStatus.error = err.message;
+  }
+}
+
+function ensureCloudLoaded() {
+  if (!cloudLoadPromise) {
+    cloudLoadPromise = loadDbFromCloud();
+  }
+  return cloudLoadPromise;
+}
+
+// Kick off cloud load immediately on boot
+ensureCloudLoaded().catch(() => {});
 
 // Security Middlewares (Strict CSP & Headers)
 app.use(helmet({
@@ -193,6 +331,38 @@ function sanitizeText(str) {
     .trim();
 }
 
+// Helper to safely accept Data URLs, relative asset paths, or http(s) URLs without corrupting base64
+function sanitizeImageUrl(url) {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^\/(uploads|assets)\/[A-Za-z0-9._\-\/]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^https?:\/\/[^\s<>"']+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
+// Convert uploaded disk files to persistent base64 Data URLs (for reviews & addons)
+function filesToPersistentDataUrls(files) {
+  const result = [];
+  for (const f of files || []) {
+    try {
+      const buf = fs.readFileSync(f.path);
+      const mime = f.mimetype || 'image/jpeg';
+      result.push(`data:${mime};base64,${buf.toString('base64')}`);
+      try { fs.unlinkSync(f.path); } catch {}
+    } catch (e) {
+      console.warn('Could not convert uploaded file to Data URL:', e.message);
+    }
+  }
+  return result;
+}
+
 // Multer Storage Configuration with strict validation
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -217,7 +387,7 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 15 * 1024 * 1024 } // 15MB
+  limits: { fileSize: 15 * 1024 * 1024, fieldSize: 20 * 1024 * 1024 } // 15MB file, 20MB field
 });
 
 const uploadMulti = upload.fields([
@@ -225,6 +395,14 @@ const uploadMulti = upload.fields([
   { name: 'photos', maxCount: 3 },
   { name: 'image', maxCount: 1 }
 ]);
+
+// Ensure Cloud DB is restored once on cold-start before serving API routes
+app.use('/api', async (req, res, next) => {
+  try {
+    await ensureCloudLoaded();
+  } catch {}
+  next();
+});
 
 // Admin Auth Middleware
 function authAdmin(req, res, next) {
@@ -271,7 +449,7 @@ app.get('/api/settings', (req, res) => {
 });
 
 // 2. Settings (Admin Update)
-app.put('/api/admin/settings', authAdmin, (req, res) => {
+app.put('/api/admin/settings', authAdmin, async (req, res) => {
   const db = getDb();
   const {
     whatsapp,
@@ -283,6 +461,7 @@ app.put('/api/admin/settings', authAdmin, (req, res) => {
     shippingInfoText,
     careInstructions,
     googleSheetsCsvUrl,
+    stockWebhookUrl,
     googleAnalyticsId,
     kits,
     shippingMethods,
@@ -299,6 +478,7 @@ app.put('/api/admin/settings', authAdmin, (req, res) => {
   if (shippingInfoText !== undefined) db.settings.shippingInfoText = sanitizeText(shippingInfoText);
   if (careInstructions !== undefined) db.settings.careInstructions = sanitizeText(careInstructions);
   if (googleSheetsCsvUrl !== undefined) db.settings.googleSheetsCsvUrl = googleSheetsCsvUrl.trim();
+  if (stockWebhookUrl !== undefined && stockWebhookUrl.trim()) db.settings.stockWebhookUrl = stockWebhookUrl.trim();
   if (googleAnalyticsId !== undefined) db.settings.googleAnalyticsId = googleAnalyticsId.trim();
   if (Array.isArray(kits)) db.settings.kits = kits;
   if (Array.isArray(shippingMethods)) db.settings.shippingMethods = shippingMethods;
@@ -310,7 +490,7 @@ app.put('/api/admin/settings', authAdmin, (req, res) => {
     db.admin.passwordHash = bcrypt.hashSync(newPassword, 10);
   }
 
-  saveDb(db);
+  await saveDbAndSync(db);
   res.json({ success: true, settings: db.settings, adminUser: db.admin.username });
 });
 
@@ -548,18 +728,31 @@ app.delete('/api/admin/orders/:code', authAdmin, (req, res) => {
 });
 
 // 11. Reviews: Submit Review (Public, enters as pending)
-app.post('/api/reviews', uploadMulti, (req, res) => {
+app.post('/api/reviews', uploadMulti, async (req, res) => {
   try {
     const db = getDb();
-    const { name, rating, comment } = req.body;
+    const { name, rating, comment, photoDataUrls } = req.body;
 
     if (!name || !rating || !comment) {
       return res.status(400).json({ error: 'Preencha o seu nome, classificação e comentário.' });
     }
 
+    let photos = [];
+    if (photoDataUrls) {
+      try {
+        const parsed = typeof photoDataUrls === 'string' ? JSON.parse(photoDataUrls) : photoDataUrls;
+        if (Array.isArray(parsed)) {
+          photos = parsed.map(sanitizeImageUrl).filter(Boolean).slice(0, 3);
+        }
+      } catch {}
+    }
+
     const uploadedFiles = (req.files?.photos || []).concat(req.files?.photo || []).concat(req.files?.image || []);
     if (req.file) uploadedFiles.push(req.file);
-    const photos = uploadedFiles.map(f => `/uploads/${f.filename}`);
+    if (uploadedFiles.length > 0) {
+      photos = [...photos, ...filesToPersistentDataUrls(uploadedFiles)].slice(0, 3);
+    }
+
     const photoUrl = photos[0] || null;
 
     const newReview = {
@@ -574,7 +767,7 @@ app.post('/api/reviews', uploadMulti, (req, res) => {
     };
 
     db.reviews.unshift(newReview);
-    saveDb(db);
+    await saveDbAndSync(db);
 
     res.json({
       success: true,
@@ -600,7 +793,7 @@ app.get('/api/admin/reviews', authAdmin, (req, res) => {
 });
 
 // 14. Reviews: Admin Moderate Review
-app.patch('/api/admin/reviews/:id/status', authAdmin, (req, res) => {
+app.patch('/api/admin/reviews/:id/status', authAdmin, async (req, res) => {
   const { status } = req.body;
   const db = getDb();
   const review = db.reviews.find(r => r.id === req.params.id);
@@ -614,24 +807,40 @@ app.patch('/api/admin/reviews/:id/status', authAdmin, (req, res) => {
   }
 
   review.status = status;
-  saveDb(db);
+  await saveDbAndSync(db);
   res.json({ success: true, review });
 });
 
 // 15. Reviews: Admin Create Pre-Approved Review (e.g. from Google Reviews)
-app.post('/api/admin/reviews', authAdmin, uploadMulti, (req, res) => {
+app.post('/api/admin/reviews', authAdmin, uploadMulti, async (req, res) => {
   try {
     const db = getDb();
-    const { name, rating, comment, origin, badge, photoUrl: directPhotoUrl } = req.body;
+    const { name, rating, comment, origin, badge, photoUrl: directPhotoUrl, photoDataUrls } = req.body;
 
     if (!name || !rating || !comment) {
       return res.status(400).json({ error: 'Preencha o nome do cliente, classificação e comentário.' });
     }
 
+    let photos = [];
+    if (photoDataUrls) {
+      try {
+        const parsed = typeof photoDataUrls === 'string' ? JSON.parse(photoDataUrls) : photoDataUrls;
+        if (Array.isArray(parsed)) {
+          photos = parsed.map(sanitizeImageUrl).filter(Boolean).slice(0, 3);
+        }
+      } catch {}
+    }
+
     const uploadedFiles = (req.files?.photos || []).concat(req.files?.photo || []).concat(req.files?.image || []);
     if (req.file) uploadedFiles.push(req.file);
-    const photos = uploadedFiles.map(f => `/uploads/${f.filename}`);
-    if (directPhotoUrl && !photos.length) photos.push(sanitizeText(directPhotoUrl));
+    if (uploadedFiles.length > 0) {
+      photos = [...photos, ...filesToPersistentDataUrls(uploadedFiles)].slice(0, 3);
+    }
+
+    if (directPhotoUrl && !photos.length) {
+      const clean = sanitizeImageUrl(directPhotoUrl);
+      if (clean) photos.push(clean);
+    }
     const photoUrl = photos[0] || null;
 
     const newReview = {
@@ -648,7 +857,7 @@ app.post('/api/admin/reviews', authAdmin, uploadMulti, (req, res) => {
     };
 
     db.reviews.unshift(newReview);
-    saveDb(db);
+    await saveDbAndSync(db);
 
     res.json({
       success: true,
@@ -662,15 +871,15 @@ app.post('/api/admin/reviews', authAdmin, uploadMulti, (req, res) => {
 });
 
 // 16. Reviews: Admin Delete Review
-app.delete('/api/admin/reviews/:id', authAdmin, (req, res) => {
+app.delete('/api/admin/reviews/:id', authAdmin, async (req, res) => {
   const db = getDb();
   db.reviews = db.reviews.filter(r => r.id !== req.params.id);
-  saveDb(db);
+  await saveDbAndSync(db);
   res.json({ success: true });
 });
 
 // 16b. Reviews: Admin Edit Review & Manage Photos
-app.put('/api/admin/reviews/:id', authAdmin, uploadMulti, (req, res) => {
+app.put('/api/admin/reviews/:id', authAdmin, uploadMulti, async (req, res) => {
   try {
     const db = getDb();
     const review = db.reviews.find(r => r.id === req.params.id);
@@ -678,7 +887,7 @@ app.put('/api/admin/reviews/:id', authAdmin, uploadMulti, (req, res) => {
       return res.status(404).json({ error: 'Avaliação não encontrada.' });
     }
 
-    const { name, rating, comment, origin, badge, existingPhotos } = req.body;
+    const { name, rating, comment, origin, badge, existingPhotos, photoDataUrls } = req.body;
 
     if (name) review.name = sanitizeText(name);
     if (rating !== undefined) review.rating = Math.min(5, Math.max(1, Number(rating) || 5));
@@ -702,20 +911,34 @@ app.put('/api/admin/reviews/:id', authAdmin, uploadMulti, (req, res) => {
       } else if (Array.isArray(existingPhotos)) {
         keptPhotos = existingPhotos;
       }
+      keptPhotos = keptPhotos.map(sanitizeImageUrl).filter(Boolean);
     } else {
       keptPhotos = review.photos || (review.photoUrl ? [review.photoUrl] : []);
     }
 
-    // Newly uploaded files
+    // Newly submitted compressed data URLs
+    let newPhotos = [];
+    if (photoDataUrls) {
+      try {
+        const parsed = typeof photoDataUrls === 'string' ? JSON.parse(photoDataUrls) : photoDataUrls;
+        if (Array.isArray(parsed)) {
+          newPhotos = parsed.map(sanitizeImageUrl).filter(Boolean);
+        }
+      } catch {}
+    }
+
+    // Fallback: multipart files converted to persistent Data URLs
     const uploadedFiles = (req.files?.photos || []).concat(req.files?.photo || []).concat(req.files?.image || []);
     if (req.file) uploadedFiles.push(req.file);
-    const newPhotos = uploadedFiles.map(f => `/uploads/${f.filename}`);
+    if (uploadedFiles.length > 0) {
+      newPhotos = [...newPhotos, ...filesToPersistentDataUrls(uploadedFiles)];
+    }
 
     const allPhotos = [...keptPhotos, ...newPhotos].slice(0, 3);
     review.photos = allPhotos;
     review.photoUrl = allPhotos[0] || null;
 
-    saveDb(db);
+    await saveDbAndSync(db);
     res.json({ success: true, review, message: 'Avaliação atualizada com sucesso!' });
   } catch (err) {
     console.error('Error updating review:', err);
@@ -724,7 +947,7 @@ app.put('/api/admin/reviews/:id', authAdmin, uploadMulti, (req, res) => {
 });
 
 // 16c. Reviews: Admin Sync / Restore Reviews from Admin Backup
-app.post('/api/admin/reviews/sync', authAdmin, (req, res) => {
+app.post('/api/admin/reviews/sync', authAdmin, async (req, res) => {
   try {
     const { backupReviews } = req.body;
     if (!Array.isArray(backupReviews)) {
@@ -734,14 +957,24 @@ app.post('/api/admin/reviews/sync', authAdmin, (req, res) => {
     let updated = false;
     for (const bRev of backupReviews) {
       if (!bRev || !bRev.id) continue;
-      const exists = db.reviews.some(r => r.id === bRev.id);
-      if (!exists) {
+      if (['rev-1', 'rev-2', 'rev-3'].includes(bRev.id)) continue;
+      const existing = db.reviews.find(r => r.id === bRev.id);
+      if (!existing) {
         db.reviews.unshift(bRev);
         updated = true;
+      } else {
+        // If existing review on server had broken /uploads/ while backup has data URLs, restore them
+        const existingHasData = (existing.photos || []).some(p => p && p.startsWith('data:image/'));
+        const backupHasData = (bRev.photos || []).some(p => p && p.startsWith('data:image/'));
+        if (!existingHasData && backupHasData) {
+          existing.photos = bRev.photos;
+          existing.photoUrl = bRev.photoUrl || bRev.photos[0] || null;
+          updated = true;
+        }
       }
     }
     if (updated) {
-      saveDb(db);
+      await saveDbAndSync(db);
     }
     res.json({ success: true, reviews: db.reviews });
   } catch (err) {
@@ -845,17 +1078,31 @@ app.get('/api/addons', (req, res) => {
   res.json(addons);
 });
 
+// 19b. Addons: Get ALL Addons for Admin (Active + Paused)
+app.get('/api/admin/addons', authAdmin, (req, res) => {
+  const db = getDb();
+  res.json(db.settings?.addons || []);
+});
+
 // 20. Addons: Admin Add New Addon / Packaging
-app.post('/api/admin/addons', authAdmin, upload.single('image'), (req, res) => {
+app.post('/api/admin/addons', authAdmin, upload.single('image'), async (req, res) => {
   try {
     const db = getDb();
-    const { name, price, sheetItemName, description, imageUrl: directImageUrl } = req.body;
+    const { name, price, sheetItemName, description, imageUrl: directImageUrl, imageDataUrl } = req.body;
 
     if (!name || price === undefined) {
       return res.status(400).json({ error: 'Informe o nome e o preço do produto adicional.' });
     }
 
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : (directImageUrl ? sanitizeText(directImageUrl) : '');
+    let imageUrl = '';
+    if (imageDataUrl) {
+      imageUrl = sanitizeImageUrl(imageDataUrl);
+    } else if (req.file) {
+      const converted = filesToPersistentDataUrls([req.file]);
+      imageUrl = converted[0] || '';
+    } else if (directImageUrl) {
+      imageUrl = sanitizeImageUrl(directImageUrl);
+    }
 
     if (!db.settings.addons) db.settings.addons = [];
 
@@ -871,7 +1118,7 @@ app.post('/api/admin/addons', authAdmin, upload.single('image'), (req, res) => {
     };
 
     db.settings.addons.push(newAddon);
-    saveDb(db);
+    await saveDbAndSync(db);
 
     res.json({ success: true, addon: newAddon, message: 'Produto adicional cadastrado com sucesso!' });
   } catch (err) {
@@ -881,17 +1128,17 @@ app.post('/api/admin/addons', authAdmin, upload.single('image'), (req, res) => {
 });
 
 // 21. Addons: Admin Delete Addon
-app.delete('/api/admin/addons/:id', authAdmin, (req, res) => {
+app.delete('/api/admin/addons/:id', authAdmin, async (req, res) => {
   const db = getDb();
   if (db.settings.addons) {
     db.settings.addons = db.settings.addons.filter(a => a.id !== req.params.id);
-    saveDb(db);
+    await saveDbAndSync(db);
   }
   res.json({ success: true });
 });
 
 // 22. Addons: Admin Toggle / Update Addon
-app.patch('/api/admin/addons/:id', authAdmin, upload.single('image'), (req, res) => {
+app.patch('/api/admin/addons/:id', authAdmin, upload.single('image'), async (req, res) => {
   const db = getDb();
   const addon = (db.settings?.addons || []).find(a => a.id === req.params.id);
   if (!addon) {
@@ -904,16 +1151,91 @@ app.patch('/api/admin/addons/:id', authAdmin, upload.single('image'), (req, res)
   if (req.body.sheetItemName !== undefined) addon.sheetItemName = sanitizeText(req.body.sheetItemName);
   if (req.body.description !== undefined) addon.description = sanitizeText(req.body.description);
 
-  if (req.file) {
-    addon.imageUrl = `/uploads/${req.file.filename}`;
+  if (req.body.imageDataUrl) {
+    const clean = sanitizeImageUrl(req.body.imageDataUrl);
+    if (clean) addon.imageUrl = clean;
+  } else if (req.file) {
+    const converted = filesToPersistentDataUrls([req.file]);
+    if (converted[0]) addon.imageUrl = converted[0];
   } else if (req.body.removeImage === 'true' || req.body.removeImage === true) {
     addon.imageUrl = '';
   } else if (req.body.imageUrl !== undefined) {
-    addon.imageUrl = sanitizeText(req.body.imageUrl);
+    addon.imageUrl = sanitizeImageUrl(req.body.imageUrl);
   }
 
-  saveDb(db);
+  await saveDbAndSync(db);
   res.json({ success: true, addon, message: 'Produto adicional atualizado com sucesso!' });
+});
+
+// 22b. Addons: Admin Sync / Restore Addons from Admin Backup
+app.post('/api/admin/addons/sync', authAdmin, async (req, res) => {
+  try {
+    const { backupAddons } = req.body;
+    if (!Array.isArray(backupAddons)) {
+      return res.status(400).json({ error: 'backupAddons must be an array' });
+    }
+    const db = getDb();
+    let updated = false;
+
+    // If cloud persistence isn't active yet and server started empty while admin has saved addons, restore them
+    const current = db.settings.addons || [];
+    for (const bAdd of backupAddons) {
+      if (!bAdd || !bAdd.id) continue;
+      if (['addon-caixa-rosa', 'addon-sacola-rosa', 'addon-saco-organza'].includes(bAdd.id)) continue;
+      const existing = current.find(a => a.id === bAdd.id);
+      if (!existing) {
+        current.push(bAdd);
+        updated = true;
+      } else if (!existing.imageUrl?.startsWith('data:image/') && bAdd.imageUrl?.startsWith('data:image/')) {
+        existing.imageUrl = bAdd.imageUrl;
+        updated = true;
+      }
+    }
+
+    if (updated) {
+      db.settings.addons = current;
+      await saveDbAndSync(db);
+    }
+    res.json({ success: true, addons: db.settings.addons || [] });
+  } catch (err) {
+    console.error('Error syncing addons:', err);
+    res.status(500).json({ error: 'Erro ao sincronizar embalagens.' });
+  }
+});
+
+// 23. Cloud Database Status & Manual Sync (Google Drive via Apps Script)
+app.get('/api/admin/cloud-status', authAdmin, async (req, res) => {
+  const db = getDb();
+  const webhookUrl = db?.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const ping = await fetch(`${webhookUrl}?action=status&key=${encodeURIComponent(CLOUD_DB_SECRET)}`, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const text = await ping.text();
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch {}
+    if (parsed && parsed.success) {
+      cloudSyncStatus.enabled = true;
+      cloudSyncStatus.error = null;
+    } else {
+      cloudSyncStatus.enabled = false;
+      cloudSyncStatus.error = 'Apps Script ainda não atualizado para o Banco na Nuvem.';
+    }
+  } catch (err) {
+    cloudSyncStatus.error = err.message;
+  }
+  res.json(cloudSyncStatus);
+});
+
+app.post('/api/admin/cloud-sync', authAdmin, async (req, res) => {
+  const db = getDb();
+  const result = await syncDbToCloud(db);
+  res.json({ ...result, status: cloudSyncStatus });
 });
 
 // 16. Portugal CTT & Google Sheets Shipping Calculator

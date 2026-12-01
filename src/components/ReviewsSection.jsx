@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Star, Heart, Camera, CheckCircle2, MessageSquare, Plus, Upload, X } from 'lucide-react';
+import { compressImageToDataUrl } from '../utils/imageCompress';
 
 export default function ReviewsSection() {
   const [reviews, setReviews] = useState([]);
@@ -75,7 +76,8 @@ export default function ReviewsSection() {
       formData.append('rating', rating);
       formData.append('comment', comment.trim());
       if (photos.length > 0) {
-        photos.forEach((f) => formData.append('photos', f));
+        const compressed = await Promise.all(photos.map((f) => compressImageToDataUrl(f, 950, 0.84)));
+        formData.append('photoDataUrls', JSON.stringify(compressed));
       }
 
       const res = await fetch('/api/reviews', {
