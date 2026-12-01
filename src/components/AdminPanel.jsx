@@ -36,6 +36,7 @@ import {
   CloudOff
 } from 'lucide-react';
 import A4PrintModal from './A4PrintModal';
+import SheetItemPicker from './SheetItemPicker';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 
 export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
@@ -2148,23 +2149,11 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                         <label className="block text-xs font-semibold text-atelier-700 mb-1">
                           Vincular Linha da Planilha (Estoque Sheets)
                         </label>
-                        <select
+                        <SheetItemPicker
                           value={newAddonSheetItem}
-                          onChange={(e) => setNewAddonSheetItem(e.target.value)}
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
-                        >
-                          <option value="">-- Selecione um item da aba Estoque (Opcional) --</option>
-                          <option value="Caixas">Caixas (Linha 12)</option>
-                          <option value="Sacolas de Cartao rosa">Sacolas de Cartao rosa (Linha 13)</option>
-                          <option value="Sacos de organza glitter 5un vár cor">Sacos de organza glitter (Linha 14)</option>
-                          <option value="Plástico Laminador">Plástico Laminador (Linha 17)</option>
-                          <option value="Insumos">Insumos (Linha 24)</option>
-                          {stockData?.items && stockData.items.map((it) => (
-                            <option key={it.row} value={it.name}>
-                              {it.name} (Atual: {it.currentStock} un.)
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setNewAddonSheetItem}
+                          stockItems={stockData?.items}
+                        />
                         <p className="text-[10px] text-atelier-500 mt-1">
                           Toda vez que o cliente pedir este item, o sistema dará baixa automática de 1 unidade na sua planilha.
                         </p>
@@ -2410,23 +2399,11 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                             <label className="block text-xs font-semibold text-atelier-700 mb-1">
                               Vincular Linha do Sheets (Estoque)
                             </label>
-                            <select
+                            <SheetItemPicker
                               value={editAddonSheetItem}
-                              onChange={(e) => setEditAddonSheetItem(e.target.value)}
-                              className="w-full px-3 py-2 rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
-                            >
-                              <option value="">-- Sem vínculo automático --</option>
-                              <option value="Caixas">Caixas (Linha 12)</option>
-                              <option value="Sacolas de Cartao rosa">Sacolas de Cartao rosa (Linha 13)</option>
-                              <option value="Sacos de organza glitter 5un vár cor">Sacos de organza glitter (Linha 14)</option>
-                              <option value="Plástico Laminador">Plástico Laminador (Linha 17)</option>
-                              <option value="Insumos">Insumos (Linha 24)</option>
-                              {stockData?.items && stockData.items.map((it) => (
-                                <option key={it.row} value={it.name}>
-                                  {it.name} (Atual: {it.currentStock} un.)
-                                </option>
-                              ))}
-                            </select>
+                              onChange={setEditAddonSheetItem}
+                              stockItems={stockData?.items}
+                            />
                           </div>
 
                           <div>
