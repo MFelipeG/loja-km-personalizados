@@ -38,6 +38,7 @@ import {
 import A4PrintModal from './A4PrintModal';
 import SheetItemPicker from './SheetItemPicker';
 import { compressImageToDataUrl } from '../utils/imageCompress';
+import { ADDON_CATEGORIES, getAddonCategoryLabel } from '../utils/addonCategories';
 
 export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   if (!isOpen) return null;
@@ -76,6 +77,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const [isAddingAddon, setIsAddingAddon] = useState(false);
   const [newAddonName, setNewAddonName] = useState('');
   const [newAddonPrice, setNewAddonPrice] = useState('');
+  const [newAddonCategory, setNewAddonCategory] = useState('caixas');
   const [newAddonSheetItem, setNewAddonSheetItem] = useState('');
   const [newAddonDesc, setNewAddonDesc] = useState('');
   const [newAddonImageFile, setNewAddonImageFile] = useState(null);
@@ -97,6 +99,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const [editingAddon, setEditingAddon] = useState(null);
   const [editAddonName, setEditAddonName] = useState('');
   const [editAddonPrice, setEditAddonPrice] = useState('');
+  const [editAddonCategory, setEditAddonCategory] = useState('caixas');
   const [editAddonSheetItem, setEditAddonSheetItem] = useState('');
   const [editAddonDesc, setEditAddonDesc] = useState('');
   const [editAddonImageFile, setEditAddonImageFile] = useState(null);
@@ -474,6 +477,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       const formData = new FormData();
       formData.append('name', newAddonName.trim());
       formData.append('price', Number(newAddonPrice) || 0);
+      formData.append('category', newAddonCategory || 'caixas');
       if (newAddonSheetItem) formData.append('sheetItemName', newAddonSheetItem.trim());
       if (newAddonDesc) formData.append('description', newAddonDesc.trim());
       if (newAddonImageFile) {
@@ -490,6 +494,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       if (res.ok) {
         setNewAddonName('');
         setNewAddonPrice('');
+        setNewAddonCategory('caixas');
         setNewAddonSheetItem('');
         setNewAddonDesc('');
         setNewAddonImageFile(null);
@@ -552,6 +557,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     setEditingAddon(addon);
     setEditAddonName(addon.name || '');
     setEditAddonPrice(addon.price !== undefined ? addon.price : '');
+    setEditAddonCategory(addon.category || 'caixas');
     setEditAddonSheetItem(addon.sheetItemName || '');
     setEditAddonDesc(addon.description || '');
     setEditAddonImageFile(null);
@@ -573,6 +579,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       const formData = new FormData();
       formData.append('name', editAddonName.trim());
       formData.append('price', Number(editAddonPrice) || 0);
+      formData.append('category', editAddonCategory || 'caixas');
       formData.append('sheetItemName', editAddonSheetItem.trim());
       formData.append('description', editAddonDesc.trim());
       formData.append('removeImage', editAddonRemoveImage ? 'true' : 'false');
@@ -2112,7 +2119,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-atelier-700 mb-1">
                           Nome do Produto / Embalagem *
@@ -2125,6 +2132,23 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                           onChange={(e) => setNewAddonName(e.target.value)}
                           className="w-full px-3 py-2 text-xs rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
                         />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-atelier-700 mb-1">
+                          Categoria no Site *
+                        </label>
+                        <select
+                          value={newAddonCategory}
+                          onChange={(e) => setNewAddonCategory(e.target.value)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand font-semibold text-brand-dark"
+                        >
+                          {ADDON_CATEGORIES.map((cat) => (
+                            <option key={cat.id} value={cat.id}>
+                              {cat.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div>
@@ -2285,6 +2309,10 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                                 </span>
                               </div>
 
+                              <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
+                                {getAddonCategoryLabel(addon.category)}
+                              </span>
+
                               {addon.description && (
                                 <p className="text-[11px] text-atelier-600 line-clamp-2 mt-0.5 leading-snug">
                                   {addon.description}
@@ -2364,7 +2392,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                       </div>
 
                       <form onSubmit={handleSaveEditAddon} className="p-5 space-y-4 text-xs">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-atelier-700 mb-1">
                               Nome do Produto / Embalagem *
@@ -2376,6 +2404,23 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                               onChange={(e) => setEditAddonName(e.target.value)}
                               className="w-full px-3 py-2 rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
                             />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-atelier-700 mb-1">
+                              Categoria no Site *
+                            </label>
+                            <select
+                              value={editAddonCategory}
+                              onChange={(e) => setEditAddonCategory(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand font-semibold text-brand-dark"
+                            >
+                              {ADDON_CATEGORIES.map((cat) => (
+                                <option key={cat.id} value={cat.id}>
+                                  {cat.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div>

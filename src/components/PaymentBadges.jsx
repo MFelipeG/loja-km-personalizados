@@ -80,7 +80,6 @@ export default function PaymentBadges({ size = "normal", className = "" }) {
       <IbanBadge size={size} />
       <PixBadge size={size} />
       <CashBadge size={size} />
-      <CttBadge size={size} />
     </div>
   );
 }

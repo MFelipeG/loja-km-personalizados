@@ -544,7 +544,8 @@ app.post('/api/orders', (req, res) => {
       estimatedDays,
       address,
       items,
-      packaging
+      packaging,
+      selectedAddons
     } = req.body;
 
     if (!items || !items.length) {
@@ -560,7 +561,23 @@ app.post('/api/orders', (req, res) => {
       attempts++;
     } while (db.orders.some(o => o.code === code) && attempts < 100);
 
-    const packagingFee = packaging ? (Number(packaging.price) || 0) : 0;
+    const normalizedAddons = Array.isArray(selectedAddons) && selectedAddons.length > 0
+      ? selectedAddons.map((a) => ({
+          id: sanitizeText(a.id),
+          name: sanitizeText(a.name),
+          category: sanitizeText(a.category || 'caixas'),
+          price: Number(a.price) || 0,
+          sheetItemName: a.sheetItemName ? sanitizeText(a.sheetItemName) : ''
+        }))
+      : (packaging ? [{
+          id: sanitizeText(packaging.id),
+          name: sanitizeText(packaging.name),
+          category: sanitizeText(packaging.category || 'caixas'),
+          price: Number(packaging.price) || 0,
+          sheetItemName: packaging.sheetItemName ? sanitizeText(packaging.sheetItemName) : ''
+        }] : []);
+
+    const packagingFee = normalizedAddons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
     const grandTotal = (Number(subtotal) || 0) + (Number(shippingFee) || 0) + packagingFee;
 
     const newOrder = {
@@ -572,11 +589,12 @@ app.post('/api/orders', (req, res) => {
       kitName: kitName || `${items.length} Bótons Ímãs`,
       quantity: Number(quantity) || items.length,
       subtotal: Number(subtotal) || 0,
-      packaging: packaging ? {
-        id: sanitizeText(packaging.id),
-        name: sanitizeText(packaging.name),
+      selectedAddons: normalizedAddons,
+      packaging: normalizedAddons.length > 0 ? {
+        id: normalizedAddons.map(a => a.id).join(','),
+        name: normalizedAddons.map(a => a.name).join(' + '),
         price: packagingFee,
-        sheetItemName: packaging.sheetItemName ? sanitizeText(packaging.sheetItemName) : ''
+        sheetItemName: normalizedAddons[0]?.sheetItemName || ''
       } : null,
       packagingFee,
       shippingFee: Number(shippingFee) || 0,
@@ -623,9 +641,11 @@ app.post('/api/orders', (req, res) => {
       { item: 'Plástico Laminador', quantity: totalUnits }
     ];
 
-    // Se o cliente escolheu embalagem de presente (Caixa, Sacola, etc.), dá baixa de 1 unidade
-    if (newOrder.packaging?.sheetItemName) {
-      itemsToDeduct.push({ item: newOrder.packaging.sheetItemName, quantity: 1 });
+    // Se o cliente escolheu embalagens/itens adicionais (Caixa, Saca, Enfeite), dá baixa de 1 unidade para cada item vinculado
+    for (const addonItem of normalizedAddons) {
+      if (addonItem.sheetItemName) {
+        itemsToDeduct.push({ item: addonItem.sheetItemName, quantity: 1 });
+      }
     }
 
     (async () => {
@@ -1088,11 +1108,14 @@ app.get('/api/admin/addons', authAdmin, (req, res) => {
 app.post('/api/admin/addons', authAdmin, upload.single('image'), async (req, res) => {
   try {
     const db = getDb();
-    const { name, price, sheetItemName, description, imageUrl: directImageUrl, imageDataUrl } = req.body;
+    const { name, price, category, sheetItemName, description, imageUrl: directImageUrl, imageDataUrl } = req.body;
 
     if (!name || price === undefined) {
       return res.status(400).json({ error: 'Informe o nome e o preço do produto adicional.' });
     }
+
+    const allowedCategories = ['caixas', 'sacas', 'enfeites'];
+    const safeCategory = allowedCategories.includes(category) ? category : 'caixas';
 
     let imageUrl = '';
     if (imageDataUrl) {
@@ -1110,6 +1133,7 @@ app.post('/api/admin/addons', authAdmin, upload.single('image'), async (req, res
       id: `addon_${Date.now()}`,
       name: sanitizeText(name),
       price: Number(price) || 0,
+      category: safeCategory,
       imageUrl,
       sheetItemName: sheetItemName ? sanitizeText(sheetItemName) : '',
       description: description ? sanitizeText(description) : '',
@@ -1145,9 +1169,13 @@ app.patch('/api/admin/addons/:id', authAdmin, upload.single('image'), async (req
     return res.status(404).json({ error: 'Item não encontrado.' });
   }
 
+  const allowedCategories = ['caixas', 'sacas', 'enfeites'];
   if (req.body.active !== undefined) addon.active = String(req.body.active) === 'true' || req.body.active === true;
   if (req.body.name) addon.name = sanitizeText(req.body.name);
   if (req.body.price !== undefined) addon.price = Number(req.body.price);
+  if (req.body.category !== undefined && allowedCategories.includes(req.body.category)) {
+    addon.category = req.body.category;
+  }
   if (req.body.sheetItemName !== undefined) addon.sheetItemName = sanitizeText(req.body.sheetItemName);
   if (req.body.description !== undefined) addon.description = sanitizeText(req.body.description);
 

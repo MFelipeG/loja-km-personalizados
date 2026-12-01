@@ -15,10 +15,13 @@ import {
   Gift,
   Printer,
   Download,
-  AlertCircle
+  AlertCircle,
+  ZoomIn,
+  Check
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { saveOrderCode, clearDraftPhotos } from '../utils/storage';
+import { ADDON_CATEGORIES, normalizeAddonCategory, getAddonCategoryLabel } from '../utils/addonCategories';
 import PaymentBadges from './PaymentBadges';
 
 export default function CartCheckout({
@@ -51,9 +54,16 @@ export default function CartCheckout({
 
   const [selectedMethodId, setSelectedMethodId] = useState(shippingMethods[0]?.id || 'ctt-verde');
 
-  // Addons / Embalagens Especiais de Presente
+  // Addons / Embalagens Especiais & Decorações
   const [addons, setAddons] = useState(settings?.addons || []);
-  const [selectedAddonId, setSelectedAddonId] = useState(null);
+  const [selectedAddonIds, setSelectedAddonIds] = useState([]);
+  const [zoomedAddon, setZoomedAddon] = useState(null);
+
+  const toggleAddon = (id) => {
+    setSelectedAddonIds((prev) =>
+      prev.includes(id) ? prev.filter((itemId) => itemId !== id) : [...prev, id]
+    );
+  };
 
   useEffect(() => {
     fetch('/api/addons')
@@ -140,8 +150,8 @@ export default function CartCheckout({
 
   const selectedShipping = shippingMethods.find((m) => m.id === selectedMethodId) || shippingMethods[0];
   const shippingFee = selectedShipping ? selectedShipping.fee : 2.70;
-  const selectedAddon = addons.find((a) => a.id === selectedAddonId);
-  const addonFee = selectedAddon ? Number(selectedAddon.price) || 0 : 0;
+  const selectedAddonsList = addons.filter((a) => selectedAddonIds.includes(a.id));
+  const addonFee = selectedAddonsList.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
   const grandTotal = subtotal + shippingFee + addonFee;
 
   // Submit Order and Launch WhatsApp with Welcome Message & #BOT-XXXX
@@ -171,12 +181,19 @@ export default function CartCheckout({
         shippingFee,
         shippingType: selectedShipping.name,
         estimatedDays: selectedShipping.days,
-        packaging: selectedAddon
+        selectedAddons: selectedAddonsList.map((a) => ({
+          id: a.id,
+          name: a.name,
+          category: normalizeAddonCategory(a.category),
+          price: Number(a.price) || 0,
+          sheetItemName: a.sheetItemName || a.name
+        })),
+        packaging: selectedAddonsList.length > 0
           ? {
-              id: selectedAddon.id,
-              name: selectedAddon.name,
-              price: Number(selectedAddon.price) || 0,
-              sheetItemName: selectedAddon.sheetItemName || selectedAddon.name
+              id: selectedAddonsList.map((a) => a.id).join(','),
+              name: selectedAddonsList.map((a) => a.name).join(' + '),
+              price: addonFee,
+              sheetItemName: selectedAddonsList[0]?.sheetItemName || selectedAddonsList[0]?.name
             }
           : null,
         packagingFee: addonFee,
@@ -231,9 +248,9 @@ export default function CartCheckout({
         ? `${street}, ${number || 'S/N'}${complement ? ` (${complement})` : ''} - ${postalCode || ''} ${concelho || ''}`
         : 'A combinar no WhatsApp';
 
-      const packagingInfo = selectedAddon
-        ? `🎁 *Embalagem Escolhida:* ${selectedAddon.name} (+${Number(selectedAddon.price).toFixed(2).replace('.', ',')} €)\n`
-        : `🎁 *Embalagem:* Padrão de Envio (Grátis)\n`;
+      const packagingInfo = selectedAddonsList.length > 0
+        ? `🎁 *Itens Adicionais Escolhidos:* ${selectedAddonsList.map((a) => `${a.name} (+${Number(a.price).toFixed(2).replace('.', ',')} €)`).join(', ')}\n`
+        : `🎁 *Embalagem:* Caixa Cor de Rosa Padrão (Grátis)\n`;
 
       const msg = `Olá KM Personalizados! ✨\n` +
         `Acabei de montar o meu pedido no vosso site!\n\n` +
@@ -420,90 +437,131 @@ export default function CartCheckout({
                 )}
               </div>
 
-              {/* Packaging / Add-ons Selection */}
-              <div className="bg-white rounded-2xl p-4 border border-atelier-200 shadow-xs space-y-3">
+              {/* Packaging / Included Pink Box & Categorized Add-ons */}
+              <div className="bg-white rounded-2xl p-4 border border-atelier-200 shadow-xs space-y-4">
                 <div className="flex items-center justify-between text-xs font-bold text-brand-dark">
                   <span className="flex items-center gap-2">
                     <Gift className="w-4 h-4 text-brand" />
-                    <span>Deseja Adicionar uma Embalagem Especial para Presente?</span>
+                    <span>Embalagem & Itens Adicionais para a Caixa</span>
                   </span>
-                  <span className="text-[10px] text-brand bg-brand-cream/80 px-2 py-0.5 rounded-full font-medium">
-                    Opcional
-                  </span>
+                  {selectedAddonsList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAddonIds([])}
+                      className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Limpar extras ({selectedAddonsList.length})
+                    </button>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {/* Option: Standard Packaging */}
-                  <div
-                    onClick={() => setSelectedAddonId(null)}
-                    className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex items-start gap-3 ${
-                      selectedAddonId === null
-                        ? 'border-brand bg-brand-cream/60 ring-2 ring-brand/10'
-                        : 'border-atelier-200 hover:bg-atelier-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="packagingChoice"
-                      checked={selectedAddonId === null}
-                      onChange={() => setSelectedAddonId(null)}
-                      className="accent-brand mt-1"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-brand-dark">Embalagem Padrão</span>
-                        <span className="text-emerald-700 font-bold text-[11px]">Grátis</span>
-                      </div>
-                      <p className="text-[11px] text-atelier-500 mt-0.5">
-                        Envelope almofadado seguro e discreto para proteção no envio.
-                      </p>
-                    </div>
+                {/* Standard Included Pink Box */}
+                <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/60 text-xs flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <Check className="w-3.5 h-3.5" />
                   </div>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-brand-dark">Caixa Cor de Rosa Padrão (Já Incluída)</span>
+                      <span className="text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full font-bold text-[10px] shrink-0">
+                        Grátis • Padrão
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-atelier-600 mt-0.5 leading-snug">
+                      Já vem incluída gratuitamente em todas as encomendas. Caso escolha envio pelos CTT, colocamos também em envelope almofadado para proteção no transporte.
+                    </p>
+                  </div>
+                </div>
 
-                  {/* Dynamic Addons */}
-                  {addons.map((addon) => {
-                    const isSelected = selectedAddonId === addon.id;
-                    return (
-                      <div
-                        key={addon.id}
-                        onClick={() => setSelectedAddonId(addon.id)}
-                        className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex items-start gap-3 ${
-                          isSelected
-                            ? 'border-brand bg-brand-cream/60 ring-2 ring-brand/10'
-                            : 'border-atelier-200 hover:bg-atelier-50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="packagingChoice"
-                          checked={isSelected}
-                          onChange={() => setSelectedAddonId(addon.id)}
-                          className="accent-brand mt-1"
-                        />
-                        {addon.imageUrl && (
-                          <img
-                            src={addon.imageUrl}
-                            alt={addon.name}
-                            className="w-12 h-12 object-cover rounded-lg border border-atelier-200 shrink-0 shadow-2xs"
-                          />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-bold text-brand-dark truncate">{addon.name}</span>
-                            <span className="text-brand font-bold text-xs whitespace-nowrap">
-                              +{Number(addon.price).toFixed(2).replace('.', ',')} €
+                {/* Categorized Optional Add-ons */}
+                {addons.length > 0 && (
+                  <div className="space-y-4 pt-1">
+                    <p className="text-[11px] font-semibold text-atelier-600">
+                      Deseja acrescentar algum extra na sua caixa? <span className="font-normal text-atelier-500">(Toque na foto para ampliar)</span>
+                    </p>
+
+                    {ADDON_CATEGORIES.map((cat) => {
+                      const catItems = addons.filter(
+                        (a) => normalizeAddonCategory(a.category) === cat.id
+                      );
+                      if (catItems.length === 0) return null;
+
+                      return (
+                        <div key={cat.id} className="space-y-2">
+                          <div className="flex items-center justify-between border-b border-atelier-100 pb-1">
+                            <h5 className="text-[11px] font-extrabold uppercase tracking-wider text-brand-dark">
+                              {cat.label}
+                            </h5>
+                            <span className="text-[10px] text-atelier-400">
+                              {catItems.length} {catItems.length === 1 ? 'opção' : 'opções'}
                             </span>
                           </div>
-                          {addon.description && (
-                            <p className="text-[10.5px] text-atelier-500 line-clamp-2 mt-0.5 leading-snug">
-                              {addon.description}
-                            </p>
-                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {catItems.map((addon) => {
+                              const isSelected = selectedAddonIds.includes(addon.id);
+                              return (
+                                <div
+                                  key={addon.id}
+                                  onClick={() => toggleAddon(addon.id)}
+                                  className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex items-start gap-3 ${
+                                    isSelected
+                                      ? 'border-brand bg-brand-cream/60 ring-2 ring-brand/15'
+                                      : 'border-atelier-200 hover:bg-atelier-50'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => {}}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleAddon(addon.id);
+                                    }}
+                                    className="accent-brand mt-1 w-3.5 h-3.5 shrink-0 cursor-pointer"
+                                  />
+                                  {addon.imageUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setZoomedAddon(addon);
+                                      }}
+                                      className="relative w-14 h-14 rounded-lg overflow-hidden border border-atelier-200 hover:border-brand shrink-0 shadow-2xs group cursor-zoom-in"
+                                      title="Clique para ampliar foto"
+                                    >
+                                      <img
+                                        src={addon.imageUrl}
+                                        alt={addon.name}
+                                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
+                                      />
+                                      <span className="absolute bottom-0.5 right-0.5 bg-black/65 text-white p-0.5 rounded-md">
+                                        <ZoomIn className="w-3 h-3" />
+                                      </span>
+                                    </button>
+                                  )}
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="font-bold text-brand-dark truncate">{addon.name}</span>
+                                      <span className="text-brand font-bold text-xs whitespace-nowrap">
+                                        +{Number(addon.price).toFixed(2).replace('.', ',')} €
+                                      </span>
+                                    </div>
+                                    {addon.description && (
+                                      <p className="text-[10.5px] text-atelier-500 line-clamp-2 mt-0.5 leading-snug">
+                                        {addon.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Shipping Selection (Portugal CTT & Google Sheets Options) */}
@@ -652,15 +710,15 @@ export default function CartCheckout({
               {/* Totals Box in Euro */}
               <div className="bg-atelier-50 rounded-2xl p-4 border border-atelier-200 space-y-2 text-xs text-atelier-700">
                 <div className="flex justify-between">
-                  <span>Subtotal ({count} bótons):</span>
+                  <span>Subtotal ({count} bótons + Caixa Rosa):</span>
                   <span className="font-semibold">{subtotal.toFixed(2).replace('.', ',')} €</span>
                 </div>
-                {addonFee > 0 && selectedAddon && (
-                  <div className="flex justify-between text-brand font-medium">
-                    <span>Embalagem Especial ({selectedAddon.name}):</span>
-                    <span className="font-semibold">+{addonFee.toFixed(2).replace('.', ',')} €</span>
+                {selectedAddonsList.length > 0 && selectedAddonsList.map((a) => (
+                  <div key={a.id} className="flex justify-between text-brand font-medium">
+                    <span>Extra ({a.name}):</span>
+                    <span className="font-semibold">+{Number(a.price).toFixed(2).replace('.', ',')} €</span>
                   </div>
-                )}
+                ))}
                 <div className="flex justify-between">
                   <span>Envio ({selectedShipping.name}):</span>
                   <span className="font-semibold">
@@ -715,6 +773,84 @@ export default function CartCheckout({
         </div>
 
       </div>
+
+      {/* Modal de Foto Ampliada para Itens Adicionais */}
+      {zoomedAddon && (
+        <div
+          onClick={() => setZoomedAddon(null)}
+          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md bg-white rounded-3xl overflow-hidden shadow-2xl border border-atelier-200"
+          >
+            <button
+              type="button"
+              onClick={() => setZoomedAddon(null)}
+              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer transition-colors"
+              title="Fechar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="bg-atelier-100 max-h-[60vh] overflow-hidden flex items-center justify-center">
+              <img
+                src={zoomedAddon.imageUrl}
+                alt={zoomedAddon.name}
+                className="w-full h-full max-h-[60vh] object-contain"
+              />
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    {getAddonCategoryLabel(zoomedAddon.category)}
+                  </span>
+                  <h4 className="font-serif text-lg font-bold text-brand-dark mt-1">
+                    {zoomedAddon.name}
+                  </h4>
+                </div>
+                <span className="text-base font-extrabold text-brand bg-brand-cream/80 px-3 py-1 rounded-xl shrink-0">
+                  +{Number(zoomedAddon.price).toFixed(2).replace('.', ',')} €
+                </span>
+              </div>
+
+              {zoomedAddon.description && (
+                <p className="text-xs text-atelier-600 leading-relaxed">
+                  {zoomedAddon.description}
+                </p>
+              )}
+
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleAddon(zoomedAddon.id);
+                    setZoomedAddon(null);
+                  }}
+                  className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    selectedAddonIds.includes(zoomedAddon.id)
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                      : 'bg-brand hover:bg-brand-dark text-white'
+                  }`}
+                >
+                  {selectedAddonIds.includes(zoomedAddon.id)
+                    ? 'Remover da Minha Caixa'
+                    : 'Adicionar à Minha Caixa'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomedAddon(null)}
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-atelier-700 bg-atelier-100 hover:bg-atelier-200 cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
