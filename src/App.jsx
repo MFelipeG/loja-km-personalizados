@@ -15,9 +15,17 @@ import AdminPanel from './components/AdminPanel';
 import TermsModal from './components/TermsModal';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
 import FridgeSimulatorModal from './components/FridgeSimulatorModal';
+import { apiUrl } from './utils/api';
 
 export default function App() {
-  const [settings, setSettings] = useState(null);
+  const [settings, setSettings] = useState(() => {
+    try {
+      const cached = localStorage.getItem('km_settings_cache');
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
   const [items, setItems] = useState([]);
   const [targetKit, setTargetKit] = useState(null);
 
@@ -28,13 +36,14 @@ export default function App() {
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [isFridgeSimulatorOpen, setIsFridgeSimulatorOpen] = useState(false);
 
-  // Fetch store settings on mount
+  // Fetch store settings on mount (also wakes up Render API silently)
   const loadSettings = async () => {
     try {
-      const res = await fetch('/api/settings');
+      const res = await fetch(apiUrl('/api/settings'));
       if (res.ok) {
         const data = await res.json();
         setSettings(data);
+        try { localStorage.setItem('km_settings_cache', JSON.stringify(data)); } catch {}
       }
     } catch (err) {
       console.warn('Erro ao carregar configurações:', err);

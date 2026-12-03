@@ -291,14 +291,15 @@ ensureCloudLoaded().catch(() => {});
 
 // Security Middlewares (Strict CSP & Headers)
 app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'", "https:", "https://www.googletagmanager.com", "https://www.google-analytics.com"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-      imgSrc: ["'self'", "data:", "blob:", "https:", "https://images.unsplash.com", "https://kmpersonalisados.art", "https://*.google-analytics.com", "https://*.googletagmanager.com"],
-      connectSrc: ["'self'", "https://kmpersonalisados.art", "https://docs.google.com", "https://sheets.googleapis.com", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", "data:", "blob:"],
+      imgSrc: ["'self'", "data:", "blob:", "https:", "https://images.unsplash.com", "https://kmpersonalisados.art", "https://*.onrender.com", "https://*.vercel.app", "https://*.google-analytics.com", "https://*.googletagmanager.com"],
+      connectSrc: ["'self'", "https://kmpersonalisados.art", "https://*.onrender.com", "https://*.vercel.app", "https://docs.google.com", "https://sheets.googleapis.com", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", "data:", "blob:"],
       frameSrc: ["'self'", "https://www.googletagmanager.com"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Search, Package, Clock, CheckCircle2, Truck, AlertCircle } from 'lucide-react';
 import { getSavedOrderCodes } from '../utils/storage';
+import { apiUrl, resolveAssetUrl } from '../utils/api';
 
 export default function OrderTrackingModal({ isOpen, onClose }) {
   if (!isOpen) return null;
@@ -25,7 +26,7 @@ export default function OrderTrackingModal({ isOpen, onClose }) {
 
     try {
       const clean = targetCode.trim();
-      const res = await fetch(`/api/orders/${encodeURIComponent(clean)}`);
+      const res = await fetch(apiUrl(`/api/orders/${encodeURIComponent(clean)}`));
       if (res.ok) {
         const data = await res.json();
         setOrder(data);
@@ -194,7 +195,7 @@ export default function OrderTrackingModal({ isOpen, onClose }) {
                         className="w-14 h-14 rounded-xl overflow-hidden border border-atelier-200 shrink-0 bg-atelier-100"
                       >
                         <img
-                          src={it.previewUrl}
+                          src={resolveAssetUrl(it.previewUrl)}
                           alt={`Item ${idx + 1}`}
                           className="w-full h-full object-cover"
                         />

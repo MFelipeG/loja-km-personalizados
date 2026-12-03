@@ -39,6 +39,7 @@ import A4PrintModal from './A4PrintModal';
 import SheetItemPicker from './SheetItemPicker';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import { ADDON_CATEGORIES, getAddonCategoryLabel } from '../utils/addonCategories';
+import { apiUrl, resolveAssetUrl } from '../utils/api';
 
 export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   if (!isOpen) return null;
@@ -140,7 +141,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const fetchCloudStatus = async (authToken = token) => {
     if (!authToken) return;
     try {
-      const res = await fetch('/api/admin/cloud-status', {
+      const res = await fetch(apiUrl('/api/admin/cloud-status'), {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
@@ -154,7 +155,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     if (!token) return;
     setSyncingCloud(true);
     try {
-      const res = await fetch('/api/admin/cloud-sync', {
+      const res = await fetch(apiUrl('/api/admin/cloud-sync'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -177,7 +178,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     if (!authToken) return;
     setLoadingOrders(true);
     try {
-      const res = await fetch('/api/admin/orders', {
+      const res = await fetch(apiUrl('/api/admin/orders'), {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
@@ -198,7 +199,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     if (!authToken) return;
     setLoadingReviews(true);
     try {
-      const res = await fetch('/api/admin/reviews', {
+      const res = await fetch(apiUrl('/api/admin/reviews'), {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
@@ -219,7 +220,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
 
               if (missing.length > 0) {
                 console.log('Restoring missing reviews from local admin backup:', missing.length);
-                const syncRes = await fetch('/api/admin/reviews/sync', {
+                const syncRes = await fetch(apiUrl('/api/admin/reviews/sync'), {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
@@ -255,7 +256,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   // Fetch current store settings
   const fetchSettings = async () => {
     try {
-      const res = await fetch('/api/settings');
+      const res = await fetch(apiUrl('/api/settings'));
       if (res.ok) {
         const data = await res.json();
         setSettingsForm({
@@ -286,7 +287,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     if (!authToken) return;
     setLoadingStock(true);
     try {
-      const res = await fetch('/api/admin/stock', {
+      const res = await fetch(apiUrl('/api/admin/stock'), {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
@@ -320,7 +321,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         formData.append('photoDataUrls', JSON.stringify(compressed));
       }
 
-      const res = await fetch('/api/admin/reviews', {
+      const res = await fetch(apiUrl('/api/admin/reviews'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData
@@ -389,7 +390,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         formData.append('photoDataUrls', JSON.stringify(compressed));
       }
 
-      const res = await fetch(`/api/admin/reviews/${editingReview.id}`, {
+      const res = await fetch(apiUrl(`/api/admin/reviews/${editingReview.id}`), {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}` },
         body: formData
@@ -415,7 +416,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const fetchAddons = async (authToken = token) => {
     setLoadingAddons(true);
     try {
-      const res = await fetch(authToken ? '/api/admin/addons' : '/api/addons', {
+      const res = await fetch(apiUrl(authToken ? '/api/admin/addons' : '/api/addons'), {
         headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
       });
       if (res.ok) {
@@ -434,7 +435,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                 );
                 const missing = cleanBackup.filter((a) => !serverIds.has(a.id));
                 if (missing.length > 0) {
-                  const syncRes = await fetch('/api/admin/addons/sync', {
+                  const syncRes = await fetch(apiUrl('/api/admin/addons/sync'), {
                     method: 'POST',
                     headers: {
                       'Content-Type': 'application/json',
@@ -485,7 +486,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         formData.append('imageDataUrl', compressed);
       }
 
-      const res = await fetch('/api/admin/addons', {
+      const res = await fetch(apiUrl('/api/admin/addons'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData
@@ -517,7 +518,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const handleDeleteAddon = async (id) => {
     if (!confirm('Deseja realmente remover esta embalagem / produto adicional?')) return;
     try {
-      const res = await fetch(`/api/admin/addons/${id}`, {
+      const res = await fetch(apiUrl(`/api/admin/addons/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -536,7 +537,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
 
   const handleToggleAddon = async (id, currentActive) => {
     try {
-      const res = await fetch(`/api/admin/addons/${id}`, {
+      const res = await fetch(apiUrl(`/api/admin/addons/${id}`), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -588,7 +589,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         formData.append('imageDataUrl', compressed);
       }
 
-      const res = await fetch(`/api/admin/addons/${editingAddon.id}`, {
+      const res = await fetch(apiUrl(`/api/admin/addons/${editingAddon.id}`), {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}` },
         body: formData
@@ -628,7 +629,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     setLoginError('');
 
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await fetch(apiUrl('/api/admin/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -667,7 +668,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   // Update order status
   const handleStatusChange = async (code, newStatus) => {
     try {
-      const res = await fetch(`/api/admin/orders/${encodeURIComponent(code)}/status`, {
+      const res = await fetch(apiUrl(`/api/admin/orders/${encodeURIComponent(code)}/status`), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -687,7 +688,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const handleDeleteOrder = async (code) => {
     if (!confirm(`Deseja realmente eliminar a encomenda ${code}? Esta ação não pode ser desfeita.`)) return;
     try {
-      const res = await fetch(`/api/admin/orders/${encodeURIComponent(code)}`, {
+      const res = await fetch(apiUrl(`/api/admin/orders/${encodeURIComponent(code)}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -702,7 +703,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   // Moderate review status
   const handleReviewStatus = async (id, status) => {
     try {
-      const res = await fetch(`/api/admin/reviews/${id}/status`, {
+      const res = await fetch(apiUrl(`/api/admin/reviews/${id}/status`), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -722,7 +723,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const handleDeleteReview = async (id) => {
     if (!confirm('Deseja eliminar esta avaliação?')) return;
     try {
-      const res = await fetch(`/api/admin/reviews/${id}`, {
+      const res = await fetch(apiUrl(`/api/admin/reviews/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -746,7 +747,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     setSavingSettings(true);
     setSettingsSavedMessage('');
     try {
-      const res = await fetch('/api/admin/settings', {
+      const res = await fetch(apiUrl('/api/admin/settings'), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -1121,7 +1122,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                                 className="w-12 h-12 rounded-lg overflow-hidden border border-atelier-200 shrink-0 bg-atelier-50 relative group"
                               >
                                 <img
-                                  src={it.previewUrl || it.imageUrl}
+                                  src={resolveAssetUrl(it.previewUrl || it.imageUrl)}
                                   alt=""
                                   className="w-full h-full object-cover"
                                 />
@@ -1396,7 +1397,9 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                             if (!pList.length) return null;
                             return (
                               <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-                                {pList.map((p, idx) => (
+                                {pList.map((rawP, idx) => {
+                                  const p = resolveAssetUrl(rawP);
+                                  return (
                                   <a
                                     key={idx}
                                     href={p && p.startsWith('data:') ? undefined : p}
@@ -1419,7 +1422,8 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                                       Reenviar
                                     </span>
                                   </a>
-                                ))}
+                                  );
+                                })}
                                 <span className="text-[10px] text-atelier-400 font-medium">({pList.length} {pList.length === 1 ? 'foto' : 'fotos'})</span>
                               </div>
                             );
@@ -1553,7 +1557,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                               <div className="flex flex-wrap gap-2">
                                 {editReviewExistingPhotos.map((photoUrl, idx) => (
                                   <div key={idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-atelier-200 bg-atelier-50 group shadow-2xs">
-                                    <img src={photoUrl} alt={`Foto salva ${idx + 1}`} className="w-full h-full object-cover" />
+                                    <img src={resolveAssetUrl(photoUrl)} alt={`Foto salva ${idx + 1}`} className="w-full h-full object-cover" />
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveExistingReviewPhoto(idx)}
@@ -2291,7 +2295,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                           <div className="flex items-start gap-3">
                             {addon.imageUrl ? (
                               <img
-                                src={addon.imageUrl}
+                                src={resolveAssetUrl(addon.imageUrl)}
                                 alt={addon.name}
                                 className="w-16 h-16 rounded-xl object-cover border border-atelier-200 shrink-0 shadow-2xs"
                               />
@@ -2474,7 +2478,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                           {editingAddon.imageUrl && !editAddonRemoveImage && !editAddonImagePreview && (
                             <div className="flex items-center gap-3 p-2.5 bg-atelier-50 rounded-xl border border-atelier-200">
                               <img
-                                src={editingAddon.imageUrl}
+                                src={resolveAssetUrl(editingAddon.imageUrl)}
                                 alt="Foto Atual"
                                 className="w-14 h-14 rounded-lg object-cover border border-atelier-300 shadow-2xs shrink-0"
                               />

@@ -22,6 +22,7 @@ import {
 import confetti from 'canvas-confetti';
 import { saveOrderCode, clearDraftPhotos } from '../utils/storage';
 import { ADDON_CATEGORIES, normalizeAddonCategory, getAddonCategoryLabel } from '../utils/addonCategories';
+import { apiUrl, resolveAssetUrl } from '../utils/api';
 import PaymentBadges from './PaymentBadges';
 
 export default function CartCheckout({
@@ -55,7 +56,17 @@ export default function CartCheckout({
   const [selectedMethodId, setSelectedMethodId] = useState(shippingMethods[0]?.id || 'ctt-verde');
 
   // Addons / Embalagens Especiais & Decorações
-  const [addons, setAddons] = useState(settings?.addons || []);
+  const [addons, setAddons] = useState(() => {
+    if (Array.isArray(settings?.addons) && settings.addons.length > 0) return settings.addons;
+    try {
+      const cached = localStorage.getItem('km_public_addons_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const [selectedAddonIds, setSelectedAddonIds] = useState([]);
   const [zoomedAddon, setZoomedAddon] = useState(null);
 
@@ -66,11 +77,12 @@ export default function CartCheckout({
   };
 
   useEffect(() => {
-    fetch('/api/addons')
+    fetch(apiUrl('/api/addons'))
       .then((r) => r.json())
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setAddons(data);
+          try { localStorage.setItem('km_public_addons_cache', JSON.stringify(data)); } catch {}
         }
       })
       .catch(() => {});
@@ -219,7 +231,7 @@ export default function CartCheckout({
         }))
       };
 
-      const res = await fetch('/api/orders', {
+      const res = await fetch(apiUrl('/api/orders'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -531,7 +543,7 @@ export default function CartCheckout({
                                       title="Clique para ampliar foto"
                                     >
                                       <img
-                                        src={addon.imageUrl}
+                                        src={resolveAssetUrl(addon.imageUrl)}
                                         alt={addon.name}
                                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
                                       />
@@ -795,7 +807,7 @@ export default function CartCheckout({
 
             <div className="bg-atelier-100 max-h-[60vh] overflow-hidden flex items-center justify-center">
               <img
-                src={zoomedAddon.imageUrl}
+                src={resolveAssetUrl(zoomedAddon.imageUrl)}
                 alt={zoomedAddon.name}
                 className="w-full h-full max-h-[60vh] object-contain"
               />

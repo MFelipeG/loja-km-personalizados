@@ -1,9 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { Star, Heart, Camera, CheckCircle2, MessageSquare, Plus, Upload, X } from 'lucide-react';
 import { compressImageToDataUrl } from '../utils/imageCompress';
+import { apiUrl, resolveAssetUrl } from '../utils/api';
+
+const INITIAL_FALLBACK_REVIEWS = [
+  {
+    id: 'rev-cleyson',
+    name: 'cleyson almeida',
+    rating: 5,
+    comment: 'Excelente trabalho! Ficamos encantados com tamanho capricho',
+    origin: 'google',
+    badge: 'Avaliação no Google',
+    photoUrl: '/uploads/cleyson-1.jpg',
+    photos: ['/uploads/cleyson-1.jpg', '/uploads/cleyson-2.jpg'],
+    status: 'approved',
+    createdAt: '2026-11-24T18:00:00Z'
+  }
+];
 
 export default function ReviewsSection() {
-  const [reviews, setReviews] = useState([]);
+  const [reviews, setReviews] = useState(() => {
+    try {
+      const cached = localStorage.getItem('km_public_reviews_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return INITIAL_FALLBACK_REVIEWS;
+  });
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [zoomedPhoto, setZoomedPhoto] = useState(null);
@@ -20,7 +45,7 @@ export default function ReviewsSection() {
   // Fetch approved public reviews
   const loadReviews = async () => {
     try {
-      const res = await fetch('/api/reviews');
+      const res = await fetch(apiUrl('/api/reviews'));
       if (res.ok) {
         const data = await res.json();
         // Keep only real approved reviews (filter out any old mock placeholders)
@@ -28,6 +53,7 @@ export default function ReviewsSection() {
           (r) => r.id !== 'rev-1' && r.id !== 'rev-2' && r.id !== 'rev-3'
         );
         setReviews(realReviews);
+        try { localStorage.setItem('km_public_reviews_cache', JSON.stringify(realReviews)); } catch {}
       }
     } catch (err) {
       console.warn('Erro ao carregar avaliações:', err);
@@ -80,7 +106,7 @@ export default function ReviewsSection() {
         formData.append('photoDataUrls', JSON.stringify(compressed));
       }
 
-      const res = await fetch('/api/reviews', {
+      const res = await fetch(apiUrl('/api/reviews'), {
         method: 'POST',
         body: formData
       });
@@ -174,7 +200,8 @@ export default function ReviewsSection() {
 
                 {/* Customer Real Photo(s) - Up to 3 photos */}
                 {(() => {
-                  const allPhotos = (rev.photos && rev.photos.length) ? rev.photos : (rev.photoUrl ? [rev.photoUrl] : []);
+                  const rawPhotos = (rev.photos && rev.photos.length) ? rev.photos : (rev.photoUrl ? [rev.photoUrl] : []);
+                  const allPhotos = rawPhotos.map(resolveAssetUrl).filter(Boolean);
                   if (!allPhotos.length) return null;
 
                   if (allPhotos.length === 1) {

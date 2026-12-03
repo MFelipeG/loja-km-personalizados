@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { resolveAssetUrl } from './api';
 
 // Mathematical constants for 300 DPI A4 Print
 export const A4_WIDTH_PX = 2480;  // 210mm at 300 DPI
@@ -25,7 +26,7 @@ export function loadImage(src) {
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = (err) => reject(err);
-    img.src = src;
+    img.src = resolveAssetUrl(src);
   });
 }
 
