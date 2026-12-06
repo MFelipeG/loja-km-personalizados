@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -98,6 +99,8 @@ const defaultDb = {
     passwordHash: bcrypt.hashSync('admin123', 10)
   },
   orders: [],
+  contacts: [],
+  emailLogs: [],
   reviews: [
     {
       id: 'rev-cleyson',
@@ -126,6 +129,12 @@ if (!fs.existsSync(dbPath)) {
     existing.settings = { ...defaultDb.settings, ...existing.settings };
     if (!Array.isArray(existing.settings.addons)) {
       existing.settings.addons = [];
+    }
+    if (!Array.isArray(existing.contacts)) {
+      existing.contacts = [];
+    }
+    if (!Array.isArray(existing.emailLogs)) {
+      existing.emailLogs = [];
     }
     existing.settings.whatsapp = '351965639401';
     existing.settings.email = 'kmpersonalisados@gmail.com';
@@ -260,6 +269,8 @@ async function loadDbFromCloud() {
         const merged = { ...local };
         if (Array.isArray(cloudDb.reviews)) merged.reviews = cloudDb.reviews;
         if (Array.isArray(cloudDb.orders)) merged.orders = cloudDb.orders;
+        if (Array.isArray(cloudDb.contacts)) merged.contacts = cloudDb.contacts;
+        if (Array.isArray(cloudDb.emailLogs)) merged.emailLogs = cloudDb.emailLogs;
         if (cloudDb.admin && cloudDb.admin.passwordHash) merged.admin = cloudDb.admin;
         if (cloudDb.settings && typeof cloudDb.settings === 'object') {
           merged.settings = {
@@ -330,6 +341,258 @@ function sanitizeText(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#x27;')
     .trim();
+}
+
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizeEmail(email));
+}
+
+function normalizePhoneDigits(phone) {
+  return String(phone || '').replace(/\D/g, '');
+}
+
+function phonesMatch(a, b) {
+  const da = normalizePhoneDigits(a);
+  const dbDigits = normalizePhoneDigits(b);
+  if (!da || !dbDigits || da.length < 6 || dbDigits.length < 6) return false;
+  if (da === dbDigits) return true;
+  return da.slice(-9) === dbDigits.slice(-9);
+}
+
+function generateUnsubToken() {
+  return crypto.randomBytes(18).toString('hex');
+}
+
+function getPublicSiteUrl(db) {
+  const raw = db?.settings?.siteUrl || defaultDb.settings.siteUrl || 'https://kmpersonalisados.art';
+  return String(raw).replace(/\/+$/, '');
+}
+
+function getBackendPublicUrl(req) {
+  if (process.env.RENDER_EXTERNAL_URL) {
+    return String(process.env.RENDER_EXTERNAL_URL).replace(/\/+$/, '');
+  }
+  const host = req?.get?.('host');
+  if (host) {
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+    return `${proto}://${host}`;
+  }
+  return 'https://loja-km-personalizados.onrender.com';
+}
+
+function upsertContact(db, payload) {
+  if (!Array.isArray(db.contacts)) db.contacts = [];
+  const cleanEmail = normalizeEmail(payload.email);
+  if (!isValidEmail(cleanEmail)) return null;
+
+  const cleanName = sanitizeText(payload.name || '');
+  const cleanPhone = sanitizeText(payload.phone || '');
+  const now = new Date().toISOString();
+
+  let existing = db.contacts.find(c => normalizeEmail(c.email) === cleanEmail);
+  if (existing) {
+    if (cleanName) existing.name = cleanName;
+    if (cleanPhone) existing.phone = cleanPhone;
+    if (payload.lastOrderCode) existing.lastOrderCode = sanitizeText(payload.lastOrderCode);
+    if (!existing.unsubscribeToken) existing.unsubscribeToken = generateUnsubToken();
+
+    if (payload.forceMarketingConsent === true) {
+      existing.marketingConsent = Boolean(payload.marketingConsent);
+      if (existing.marketingConsent) {
+        existing.marketingConsentAt = now;
+        existing.unsubscribed = false;
+        existing.unsubscribedAt = null;
+      }
+    } else if (payload.marketingConsent === true) {
+      existing.marketingConsent = true;
+      existing.marketingConsentAt = now;
+      existing.unsubscribed = false;
+      existing.unsubscribedAt = null;
+    }
+
+    if (payload.unsubscribed === true) {
+      existing.unsubscribed = true;
+      existing.marketingConsent = false;
+      existing.unsubscribedAt = now;
+    }
+
+    existing.updatedAt = now;
+    return existing;
+  }
+
+  const marketingAccepted = payload.marketingConsent === true && payload.unsubscribed !== true;
+  const created = {
+    id: `cnt_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    name: cleanName || 'Cliente',
+    email: cleanEmail,
+    phone: cleanPhone,
+    marketingConsent: marketingAccepted,
+    marketingConsentAt: marketingAccepted ? now : null,
+    unsubscribed: Boolean(payload.unsubscribed),
+    unsubscribedAt: payload.unsubscribed ? now : null,
+    unsubscribeToken: generateUnsubToken(),
+    lastOrderCode: payload.lastOrderCode ? sanitizeText(payload.lastOrderCode) : '',
+    source: sanitizeText(payload.source || 'checkout'),
+    createdAt: now,
+    updatedAt: now
+  };
+  db.contacts.unshift(created);
+  return created;
+}
+
+function syncOrderContacts(db) {
+  if (!Array.isArray(db.contacts)) db.contacts = [];
+  if (!Array.isArray(db.orders)) return false;
+  let changed = false;
+
+  for (const ord of db.orders) {
+    if (!ord.customerEmail || !isValidEmail(ord.customerEmail)) continue;
+    const cleanEmail = normalizeEmail(ord.customerEmail);
+    const existing = db.contacts.find(c => normalizeEmail(c.email) === cleanEmail);
+    if (!existing) {
+      upsertContact(db, {
+        name: ord.customerName,
+        email: cleanEmail,
+        phone: ord.customerPhone,
+        marketingConsent: ord.marketingConsent === true,
+        lastOrderCode: ord.code,
+        source: 'order-sync'
+      });
+      changed = true;
+    } else if (!existing.lastOrderCode && ord.code) {
+      existing.lastOrderCode = ord.code;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function buildEmailHtml({ storeName, siteUrl, title, bodyText, extraBoxHtml = '', unsubscribeUrl = '' }) {
+  const safeStore = sanitizeText(storeName || 'KM Personalizados');
+  const safeTitle = sanitizeText(title || storeName || 'KM Personalizados');
+  const safeBodyHtml = sanitizeText(bodyText || '').replace(/\r?\n/g, '<br/>');
+  const cleanSiteUrl = String(siteUrl || 'https://kmpersonalisados.art').replace(/\/+$/, '');
+
+  return `
+    <div style="font-family: Arial, Helvetica, sans-serif; background:#f8f5f2; padding:24px 12px; color:#2b211f;">
+      <div style="max-width:580px; margin:0 auto; background:#ffffff; border-radius:16px; border:1px solid #eadfd9; overflow:hidden;">
+        <div style="background:#5c2d3b; color:#fffaf7; padding:20px 24px;">
+          <div style="font-size:12px; letter-spacing:1.2px; text-transform:uppercase; opacity:0.85;">${safeStore}</div>
+          <h1 style="margin:6px 0 0; font-size:20px; line-height:1.3; font-weight:bold;">${safeTitle}</h1>
+        </div>
+        <div style="padding:24px; font-size:14px; line-height:1.65; color:#3b2f2d;">
+          <p style="margin:0 0 16px;">${safeBodyHtml}</p>
+          ${extraBoxHtml}
+          <div style="margin-top:22px; padding-top:16px; border-top:1px solid #f0e6e0; font-size:12px; color:#776865;">
+            Acompanhe a sua encomenda ou visite a loja:
+            <a href="${cleanSiteUrl}" style="color:#8b4256; font-weight:bold; text-decoration:none;">${cleanSiteUrl}</a>
+          </div>
+        </div>
+        ${unsubscribeUrl ? `
+        <div style="background:#faf7f5; padding:14px 24px; border-top:1px solid #f0e6e0; font-size:11px; color:#857774; text-align:center;">
+          Recebeu este e-mail porque autorizou novidades e promoções na ${safeStore}.
+          <a href="${unsubscribeUrl}" style="color:#8b4256; text-decoration:underline;">Cancelar subscrição com 1 clique</a>
+        </div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+async function sendEmailViaAppsScript(db, { to, subject, textBody, htmlBody, replyTo }) {
+  const webhookUrl = db?.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
+  if (!webhookUrl) {
+    return { success: false, needsScriptUpdate: true, error: 'URL do Google Apps Script não configurada.' };
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'sendEmail',
+        key: CLOUD_DB_SECRET,
+        to,
+        subject,
+        textBody,
+        htmlBody,
+        senderName: db?.settings?.storeName || 'KM Personalizados',
+        replyTo: replyTo || db?.settings?.email || defaultDb.settings.email
+      }),
+      redirect: 'follow',
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const text = await res.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        needsScriptUpdate: true,
+        error: 'Atualize e publique o novo Código.gs no Google Apps Script para ativar o envio de e-mails.'
+      };
+    }
+
+    if (parsed && parsed.success) {
+      return {
+        success: true,
+        sentAt: parsed.sentAt || new Date().toISOString(),
+        remainingDailyQuota: typeof parsed.remainingDailyQuota === 'number' ? parsed.remainingDailyQuota : null
+      };
+    }
+
+    const rawErr = String(parsed?.error || 'Erro ao enviar e-mail pelo Apps Script.');
+    const needsUpdate = /item não encontrado|ação desconhecida|mailapp|autoriza|permission/i.test(rawErr);
+    return {
+      success: false,
+      needsScriptUpdate: needsUpdate,
+      error: needsUpdate
+        ? `${rawErr} (Verifique se atualizou o Apps Script para a versão com sendEmail e autorizou o envio de e-mails.)`
+        : rawErr
+    };
+  } catch (err) {
+    return { success: false, error: err.message || 'Falha de rede ao contactar Apps Script.' };
+  }
+}
+
+async function fetchEmailQuotaFromAppsScript(db) {
+  const webhookUrl = db?.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
+  if (!webhookUrl) return { enabled: false, remainingDailyQuota: null, error: 'Webhook não configurado.' };
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(`${webhookUrl}?action=emailQuota&key=${encodeURIComponent(CLOUD_DB_SECRET)}`, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const text = await res.text();
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch {}
+    if (parsed && parsed.success) {
+      return {
+        enabled: true,
+        remainingDailyQuota: typeof parsed.remainingDailyQuota === 'number' ? parsed.remainingDailyQuota : null,
+        error: null
+      };
+    }
+    return {
+      enabled: false,
+      remainingDailyQuota: null,
+      error: parsed?.error || 'Apps Script ainda sem suporte de envio de e-mails (atualize o Código.gs).'
+    };
+  } catch (err) {
+    return { enabled: false, remainingDailyQuota: null, error: err.message };
+  }
 }
 
 // Helper to safely accept Data URLs, relative asset paths, or http(s) URLs without corrupting base64
@@ -536,6 +799,8 @@ app.post('/api/orders', (req, res) => {
     const {
       customerName,
       customerPhone,
+      customerEmail,
+      marketingConsent,
       kitId,
       kitName,
       quantity,
@@ -551,6 +816,11 @@ app.post('/api/orders', (req, res) => {
 
     if (!items || !items.length) {
       return res.status(400).json({ error: 'Nenhum item adicionado ao pedido.' });
+    }
+
+    const normalizedEmail = normalizeEmail(customerEmail);
+    if (customerEmail && !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Por favor, informe um endereço de e-mail válido.' });
     }
 
     // Generate unique code #BOT-XXXX
@@ -580,12 +850,18 @@ app.post('/api/orders', (req, res) => {
 
     const packagingFee = normalizedAddons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
     const grandTotal = (Number(subtotal) || 0) + (Number(shippingFee) || 0) + packagingFee;
+    const nowIso = new Date().toISOString();
+    const consentBool = Boolean(marketingConsent) && isValidEmail(normalizedEmail);
 
     const newOrder = {
       id: `ord_${Date.now()}`,
       code,
       customerName: sanitizeText(customerName) || 'Cliente',
       customerPhone: sanitizeText(customerPhone) || '',
+      customerEmail: isValidEmail(normalizedEmail) ? normalizedEmail : '',
+      marketingConsent: consentBool,
+      marketingConsentAt: consentBool ? nowIso : null,
+      trackingCode: '',
       kitId: kitId || 'personalizado',
       kitName: kitName || `${items.length} Bótons Ímãs`,
       quantity: Number(quantity) || items.length,
@@ -624,12 +900,22 @@ app.post('/api/orders', (req, res) => {
       })),
       status: 'Pendente',
       statusHistory: [
-        { status: 'Pendente', date: new Date().toISOString(), note: 'Pedido criado no site' }
+        { status: 'Pendente', date: nowIso, note: 'Pedido criado no site' }
       ],
-      createdAt: new Date().toISOString()
+      createdAt: nowIso
     };
 
     db.orders.unshift(newOrder);
+    if (isValidEmail(normalizedEmail)) {
+      upsertContact(db, {
+        name: newOrder.customerName,
+        email: normalizedEmail,
+        phone: newOrder.customerPhone,
+        marketingConsent: consentBool,
+        lastOrderCode: newOrder.code,
+        source: 'checkout'
+      });
+    }
     saveDb(db);
 
     // Baixa automática no Estoque (Google Sheets) via Apps Script Webhook
@@ -664,6 +950,42 @@ app.post('/api/orders', (req, res) => {
       }
     })();
 
+    // Envio automático opcional de confirmação de encomenda por e-mail (não bloqueia o pedido)
+    if (isValidEmail(normalizedEmail)) {
+      const siteUrl = getPublicSiteUrl(db);
+      const storeName = db.settings?.storeName || 'KM Personalizados';
+      const subject = `Encomenda ${newOrder.code} registada - ${storeName}`;
+      const textBody =
+        `Olá ${newOrder.customerName}!\n\n` +
+        `A sua encomenda ${newOrder.code} foi registada com sucesso na ${storeName}.\n` +
+        `Resumo: ${newOrder.quantity} un. (${newOrder.kitName})\n` +
+        `Total: ${newOrder.total.toFixed(2).replace('.', ',')} €\n` +
+        `Envio: ${newOrder.shippingType}\n\n` +
+        `Pode acompanhar o estado da encomenda em ${siteUrl} usando o código ${newOrder.code} ou o seu e-mail e telemóvel.`;
+      const extraBoxHtml = `
+        <div style="background:#faf5f6; border:1px solid #ead4da; border-radius:12px; padding:14px 16px; margin:12px 0;">
+          <div style="font-size:12px; color:#775c64;">Código da Encomenda</div>
+          <div style="font-size:20px; font-weight:bold; font-family:monospace; color:#5c2d3b;">${sanitizeText(newOrder.code)}</div>
+          <div style="font-size:12px; color:#5a4a48; margin-top:6px;">
+            Total: <strong>${newOrder.total.toFixed(2).replace('.', ',')} €</strong> • ${sanitizeText(newOrder.shippingType)}
+          </div>
+        </div>
+      `;
+      const htmlBody = buildEmailHtml({
+        storeName,
+        siteUrl,
+        title: `Encomenda ${newOrder.code} Registada`,
+        bodyText: `Olá ${newOrder.customerName}!\n\nAs suas fotografias foram recebidas com segurança no nosso ateliê. Guarde o código abaixo para acompanhar a produção e o envio:`,
+        extraBoxHtml
+      });
+      sendEmailViaAppsScript(db, {
+        to: normalizedEmail,
+        subject,
+        textBody,
+        htmlBody
+      }).catch(() => {});
+    }
+
     res.json({ success: true, order: newOrder });
   } catch (err) {
     console.error('Error creating order:', err);
@@ -689,6 +1011,8 @@ app.get('/api/orders/:code', (req, res) => {
     quantity: order.quantity,
     status: order.status,
     statusHistory: order.statusHistory,
+    trackingCode: order.trackingCode || '',
+    shippingType: order.shippingType || '',
     total: order.total,
     subtotal: order.subtotal,
     shippingFee: order.shippingFee,
@@ -700,6 +1024,85 @@ app.get('/api/orders/:code', (req, res) => {
       qualityBadge: it.qualityBadge
     }))
   });
+});
+
+// 7b. Orders: Lookup by Email + Phone (Public, privacy-protected requiring both)
+app.post('/api/orders/lookup', (req, res) => {
+  const cleanEmail = normalizeEmail(req.body?.email);
+  const phoneInput = String(req.body?.phone || '').trim();
+
+  if (!isValidEmail(cleanEmail) || normalizePhoneDigits(phoneInput).length < 6) {
+    return res.status(400).json({ error: 'Informe um e-mail válido e o telemóvel usado no pedido.' });
+  }
+
+  const db = getDb();
+  const matches = (db.orders || [])
+    .filter(o => normalizeEmail(o.customerEmail) === cleanEmail && phonesMatch(o.customerPhone, phoneInput))
+    .map(order => ({
+      code: order.code,
+      customerName: order.customerName,
+      kitName: order.kitName,
+      quantity: order.quantity,
+      status: order.status,
+      statusHistory: order.statusHistory,
+      trackingCode: order.trackingCode || '',
+      shippingType: order.shippingType || '',
+      total: order.total,
+      subtotal: order.subtotal,
+      shippingFee: order.shippingFee,
+      currency: '€',
+      createdAt: order.createdAt,
+      itemsCount: (order.items || []).length,
+      items: (order.items || []).map(it => ({
+        previewUrl: it.previewUrl || it.imageUrl,
+        qualityBadge: it.qualityBadge
+      }))
+    }));
+
+  if (matches.length === 0) {
+    return res.status(404).json({ error: 'Nenhuma encomenda encontrada para este e-mail e telemóvel.' });
+  }
+
+  res.json({ orders: matches });
+});
+
+// 7c. RGPD: 1-Click Unsubscribe Endpoint (Public)
+app.get('/api/newsletter/unsubscribe', async (req, res) => {
+  const tokenParam = String(req.query?.token || '').trim();
+  const db = getDb();
+  const siteUrl = getPublicSiteUrl(db);
+  const contact = (db.contacts || []).find(c => c.unsubscribeToken && c.unsubscribeToken === tokenParam);
+
+  if (!contact) {
+    return res.status(404).send(`
+      <!doctype html><html lang="pt"><meta charset="utf-8"/><title>Descadastro</title>
+      <body style="font-family:sans-serif;background:#f8f5f2;padding:40px;text-align:center;color:#332624;">
+        <div style="max-width:460px;margin:0 auto;background:#fff;padding:28px;border-radius:16px;border:1px solid #eadfd9;">
+          <h2>Link inválido ou já expirado</h2>
+          <p>Não encontramos esta subscrição ativa.</p>
+          <a href="${siteUrl}" style="color:#5c2d3b;font-weight:bold;">Voltar à loja</a>
+        </div>
+      </body></html>
+    `);
+  }
+
+  contact.marketingConsent = false;
+  contact.unsubscribed = true;
+  contact.unsubscribedAt = new Date().toISOString();
+  contact.updatedAt = new Date().toISOString();
+  await saveDbAndSync(db);
+
+  res.send(`
+    <!doctype html><html lang="pt"><meta charset="utf-8"/><title>Subscrição Cancelada</title>
+    <body style="font-family:sans-serif;background:#f8f5f2;padding:40px;text-align:center;color:#332624;">
+      <div style="max-width:460px;margin:0 auto;background:#fff;padding:28px;border-radius:16px;border:1px solid #eadfd9;">
+        <h2 style="color:#5c2d3b;">Subscrição cancelada com sucesso</h2>
+        <p>O e-mail <strong>${sanitizeText(contact.email)}</strong> foi removido da lista de promoções e novidades.</p>
+        <p style="font-size:13px;color:#6f5f5c;">Continuará a poder consultar as suas encomendas normalmente pelo site.</p>
+        <a href="${siteUrl}" style="display:inline-block;margin-top:12px;padding:10px 18px;background:#5c2d3b;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold;">Voltar à KM Personalizados</a>
+      </div>
+    </body></html>
+  `);
 });
 
 // 8. Orders: Admin List & Search
@@ -746,6 +1149,316 @@ app.delete('/api/admin/orders/:code', authAdmin, (req, res) => {
 
   saveDb(db);
   res.json({ success: true });
+});
+
+// 10b. Orders: Admin Update Tracking Code & Optional Direct Email Notification
+app.patch('/api/admin/orders/:code/tracking', authAdmin, async (req, res) => {
+  const db = getDb();
+  const order = db.orders.find(o => o.code.toUpperCase() === req.params.code.toUpperCase());
+
+  if (!order) {
+    return res.status(404).json({ error: 'Encomenda não encontrada.' });
+  }
+
+  const trackingCode = sanitizeText(String(req.body?.trackingCode || ''));
+  const nextStatus = req.body?.status;
+  const shouldSendEmail = Boolean(req.body?.sendEmail);
+
+  order.trackingCode = trackingCode;
+  if (nextStatus && ['Pendente', 'Em Produção', 'Pronto', 'Enviado', 'Concluído', 'Cancelado'].includes(nextStatus)) {
+    order.status = nextStatus;
+  }
+
+  order.statusHistory.push({
+    status: order.status,
+    date: new Date().toISOString(),
+    note: trackingCode ? `Código de rastreio atualizado: ${trackingCode}` : 'Código de rastreio atualizado'
+  });
+
+  let emailSent = false;
+  let emailError = null;
+  let remainingDailyQuota = null;
+
+  if (shouldSendEmail) {
+    if (!order.customerEmail || !isValidEmail(order.customerEmail)) {
+      emailError = 'Esta encomenda não tem e-mail associado.';
+    } else {
+      const storeName = db.settings?.storeName || 'KM Personalizados';
+      const siteUrl = getPublicSiteUrl(db);
+      const subject = trackingCode
+        ? `Rastreio da Encomenda ${order.code} - ${storeName}`
+        : `Atualização da Encomenda ${order.code} - ${storeName}`;
+      const textBody =
+        `Olá ${order.customerName}!\n\n` +
+        `A sua encomenda ${order.code} está no estado: ${order.status}.\n` +
+        (trackingCode ? `Código de rastreio (${order.shippingType || 'CTT'}): ${trackingCode}\n` : '') +
+        `\nPode acompanhar também pelo site ${siteUrl} com o código ${order.code}.`;
+      const extraBoxHtml = trackingCode
+        ? `<div style="background:#eef7f2; border:1px solid #bfe3cd; border-radius:12px; padding:14px 16px; margin:12px 0;">
+             <div style="font-size:12px; color:#2b6344;">Código de Rastreio (${sanitizeText(order.shippingType || 'CTT / InPost')})</div>
+             <div style="font-size:20px; font-weight:bold; font-family:monospace; color:#18472e;">${trackingCode}</div>
+           </div>`
+        : '';
+      const htmlBody = buildEmailHtml({
+        storeName,
+        siteUrl,
+        title: `Atualização da Encomenda ${order.code}`,
+        bodyText: `Olá ${order.customerName}!\n\nA sua encomenda ${order.code} encontra-se agora no estado: ${order.status}.`,
+        extraBoxHtml
+      });
+
+      const sendRes = await sendEmailViaAppsScript(db, {
+        to: order.customerEmail,
+        subject,
+        textBody,
+        htmlBody
+      });
+
+      emailSent = sendRes.success;
+      emailError = sendRes.error || null;
+      remainingDailyQuota = sendRes.remainingDailyQuota;
+
+      if (!Array.isArray(db.emailLogs)) db.emailLogs = [];
+      db.emailLogs.unshift({
+        id: `mail_${Date.now()}`,
+        mode: 'single',
+        subject,
+        recipientsCount: emailSent ? 1 : 0,
+        failedCount: emailSent ? 0 : 1,
+        toPreview: order.customerEmail,
+        orderCode: order.code,
+        trackingCode,
+        sentAt: new Date().toISOString(),
+        error: emailError
+      });
+      db.emailLogs = db.emailLogs.slice(0, 50);
+    }
+  }
+
+  await saveDbAndSync(db);
+  res.json({ success: true, order, emailSent, emailError, remainingDailyQuota });
+});
+
+// 10c. Contacts & Email Marketing (Admin)
+app.get('/api/admin/contacts', authAdmin, async (req, res) => {
+  const db = getDb();
+  const changed = syncOrderContacts(db);
+  if (changed) saveDb(db);
+
+  const contacts = Array.isArray(db.contacts) ? db.contacts : [];
+  const subscribed = contacts.filter(c => c.marketingConsent === true && c.unsubscribed !== true).length;
+  const unsubscribed = contacts.filter(c => c.unsubscribed === true).length;
+  const quotaInfo = await fetchEmailQuotaFromAppsScript(db);
+
+  res.json({
+    contacts,
+    emailLogs: Array.isArray(db.emailLogs) ? db.emailLogs : [],
+    quota: quotaInfo,
+    summary: {
+      total: contacts.length,
+      subscribed,
+      unsubscribed
+    }
+  });
+});
+
+app.post('/api/admin/contacts', authAdmin, async (req, res) => {
+  const db = getDb();
+  const cleanEmail = normalizeEmail(req.body?.email);
+  if (!isValidEmail(cleanEmail)) {
+    return res.status(400).json({ error: 'Informe um e-mail válido.' });
+  }
+
+  const contact = upsertContact(db, {
+    name: req.body?.name || 'Cliente',
+    email: cleanEmail,
+    phone: req.body?.phone || '',
+    marketingConsent: req.body?.marketingConsent === true,
+    forceMarketingConsent: true,
+    lastOrderCode: req.body?.lastOrderCode || '',
+    source: 'admin-manual'
+  });
+
+  await saveDbAndSync(db);
+  res.json({ success: true, contact });
+});
+
+app.patch('/api/admin/contacts/:id', authAdmin, async (req, res) => {
+  const db = getDb();
+  if (!Array.isArray(db.contacts)) db.contacts = [];
+  const contact = db.contacts.find(c => c.id === req.params.id);
+  if (!contact) {
+    return res.status(404).json({ error: 'Contacto não encontrado.' });
+  }
+
+  if (req.body?.name !== undefined) contact.name = sanitizeText(req.body.name) || 'Cliente';
+  if (req.body?.phone !== undefined) contact.phone = sanitizeText(req.body.phone);
+  if (req.body?.marketingConsent !== undefined) {
+    const allowed = Boolean(req.body.marketingConsent);
+    contact.marketingConsent = allowed;
+    contact.unsubscribed = !allowed;
+    if (allowed) {
+      contact.marketingConsentAt = new Date().toISOString();
+      contact.unsubscribedAt = null;
+    } else {
+      contact.unsubscribedAt = new Date().toISOString();
+    }
+  }
+  contact.updatedAt = new Date().toISOString();
+
+  await saveDbAndSync(db);
+  res.json({ success: true, contact });
+});
+
+app.delete('/api/admin/contacts/:id', authAdmin, async (req, res) => {
+  const db = getDb();
+  const before = (db.contacts || []).length;
+  db.contacts = (db.contacts || []).filter(c => c.id !== req.params.id);
+  if (db.contacts.length === before) {
+    return res.status(404).json({ error: 'Contacto não encontrado.' });
+  }
+  await saveDbAndSync(db);
+  res.json({ success: true });
+});
+
+// 10d. Admin Direct Email Composer ('single' or 'all')
+app.post('/api/admin/email/send', authAdmin, async (req, res) => {
+  const db = getDb();
+  syncOrderContacts(db);
+
+  const mode = req.body?.mode === 'all' ? 'all' : 'single';
+  const subject = sanitizeText(String(req.body?.subject || '')).trim();
+  const message = String(req.body?.message || '').trim();
+  const orderCode = sanitizeText(String(req.body?.orderCode || '')).trim();
+  const trackingCode = sanitizeText(String(req.body?.trackingCode || '')).trim();
+  const recipientEmail = normalizeEmail(req.body?.recipientEmail);
+
+  if (!subject || !message) {
+    return res.status(400).json({ error: 'Preencha o assunto e a mensagem do e-mail.' });
+  }
+
+  const storeName = db.settings?.storeName || 'KM Personalizados';
+  const siteUrl = getPublicSiteUrl(db);
+  const backendUrl = getBackendPublicUrl(req);
+
+  let targets = [];
+  if (mode === 'single') {
+    if (!isValidEmail(recipientEmail)) {
+      return res.status(400).json({ error: 'Selecione ou digite um e-mail válido para o envio particular.' });
+    }
+    const known = (db.contacts || []).find(c => normalizeEmail(c.email) === recipientEmail);
+    targets = [
+      known || {
+        name: sanitizeText(req.body?.recipientName || 'Cliente'),
+        email: recipientEmail,
+        unsubscribeToken: ''
+      }
+    ];
+  } else {
+    targets = (db.contacts || []).filter(
+      c => isValidEmail(c.email) && c.marketingConsent === true && c.unsubscribed !== true
+    );
+    if (targets.length === 0) {
+      return res.status(400).json({
+        error: 'Ainda não há clientes que autorizaram promoções/novidades (RGPD).'
+      });
+    }
+  }
+
+  let sentCount = 0;
+  let failedCount = 0;
+  let remainingDailyQuota = null;
+  let needsScriptUpdate = false;
+  const errors = [];
+
+  for (const target of targets) {
+    const firstName = String(target.name || 'Cliente').split(' ')[0];
+    const personalizedMsg = message
+      .replace(/\{nome\}/gi, firstName)
+      .replace(/\{codigo\}/gi, orderCode || target.lastOrderCode || '')
+      .replace(/\{rastreio\}/gi, trackingCode || '');
+
+    let extraBoxHtml = '';
+    if (orderCode || trackingCode) {
+      extraBoxHtml = `
+        <div style="background:#faf5f6; border:1px solid #ead4da; border-radius:12px; padding:12px 16px; margin:14px 0; font-size:13px;">
+          ${orderCode ? `<div><strong>Encomenda:</strong> <span style="font-family:monospace;">${orderCode}</span></div>` : ''}
+          ${trackingCode ? `<div style="margin-top:4px;"><strong>Código de Rastreio:</strong> <span style="font-family:monospace;color:#18472e;font-weight:bold;">${trackingCode}</span></div>` : ''}
+        </div>
+      `;
+    }
+
+    const unsubscribeUrl = (mode === 'all' && target.unsubscribeToken)
+      ? `${backendUrl}/api/newsletter/unsubscribe?token=${encodeURIComponent(target.unsubscribeToken)}`
+      : '';
+
+    const textBody = unsubscribeUrl
+      ? `${personalizedMsg}\n\n---\nCancelar subscrição de novidades: ${unsubscribeUrl}`
+      : personalizedMsg;
+
+    const htmlBody = buildEmailHtml({
+      storeName,
+      siteUrl,
+      title: subject,
+      bodyText: personalizedMsg,
+      extraBoxHtml,
+      unsubscribeUrl
+    });
+
+    const sendRes = await sendEmailViaAppsScript(db, {
+      to: target.email,
+      subject,
+      textBody,
+      htmlBody
+    });
+
+    if (sendRes.success) {
+      sentCount++;
+      if (typeof sendRes.remainingDailyQuota === 'number') {
+        remainingDailyQuota = sendRes.remainingDailyQuota;
+      }
+    } else {
+      failedCount++;
+      if (sendRes.needsScriptUpdate) needsScriptUpdate = true;
+      errors.push(`${target.email}: ${sendRes.error}`);
+      if (sendRes.needsScriptUpdate) break;
+    }
+  }
+
+  if (!Array.isArray(db.emailLogs)) db.emailLogs = [];
+  db.emailLogs.unshift({
+    id: `mail_${Date.now()}`,
+    mode,
+    subject,
+    recipientsCount: sentCount,
+    failedCount,
+    toPreview: mode === 'all' ? `Todos os inscritos (${targets.length})` : recipientEmail,
+    orderCode: orderCode || '',
+    trackingCode: trackingCode || '',
+    sentAt: new Date().toISOString(),
+    error: errors[0] || null
+  });
+  db.emailLogs = db.emailLogs.slice(0, 50);
+
+  await saveDbAndSync(db);
+
+  if (sentCount === 0 && failedCount > 0) {
+    return res.status(502).json({
+      success: false,
+      needsScriptUpdate,
+      error: errors[0] || 'Não foi possível enviar o e-mail.',
+      sentCount,
+      failedCount
+    });
+  }
+
+  res.json({
+    success: true,
+    sentCount,
+    failedCount,
+    remainingDailyQuota,
+    errors
+  });
 });
 
 // 11. Reviews: Submit Review (Public, enters as pending)

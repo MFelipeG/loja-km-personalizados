@@ -26,7 +26,26 @@ function doGet(e) {
     }
 
     if (action === 'status') {
-      return jsonResponse({ success: true, active: true, service: 'Google Drive Cloud DB' });
+      var remainingQuota = null;
+      try {
+        remainingQuota = MailApp.getRemainingDailyQuota();
+      } catch (quotaErr) {}
+      return jsonResponse({
+        success: true,
+        active: true,
+        service: 'Google Drive Cloud DB & Email',
+        emailEnabled: remainingQuota !== null,
+        remainingDailyQuota: remainingQuota
+      });
+    }
+
+    if (action === 'emailQuota') {
+      var quota = MailApp.getRemainingDailyQuota();
+      return jsonResponse({
+        success: true,
+        emailEnabled: true,
+        remainingDailyQuota: quota
+      });
     }
 
     if (action === 'loadDb') {
@@ -72,7 +91,39 @@ function doPost(e) {
       return jsonResponse({ success: true, savedAt: new Date().toISOString() });
     }
 
-    // 2. Baixa Automática no Estoque (Planilha Gastos Fotos imãs -> Aba Estoque)
+    // 2. Envio Direto de E-mails pelo Painel Admin (Promoções, Rastreio, Avisos)
+    if (data && data.action === 'sendEmail') {
+      if (data.key !== CLOUD_KEY) {
+        return jsonResponse({ success: false, error: 'Chave inválida' });
+      }
+      if (!data.to || !data.subject) {
+        return jsonResponse({ success: false, error: 'Destinatário e assunto são obrigatórios.' });
+      }
+      var mailOptions = {
+        to: String(data.to).trim(),
+        subject: String(data.subject).trim(),
+        body: String(data.textBody || data.subject || ''),
+        name: String(data.senderName || 'KM Personalizados')
+      };
+      if (data.htmlBody) {
+        mailOptions.htmlBody = String(data.htmlBody);
+      }
+      if (data.replyTo) {
+        mailOptions.replyTo = String(data.replyTo).trim();
+      }
+      MailApp.sendEmail(mailOptions);
+      var quotaLeft = null;
+      try {
+        quotaLeft = MailApp.getRemainingDailyQuota();
+      } catch (qErr) {}
+      return jsonResponse({
+        success: true,
+        sentAt: new Date().toISOString(),
+        remainingDailyQuota: quotaLeft
+      });
+    }
+
+    // 3. Baixa Automática no Estoque (Planilha Gastos Fotos imãs -> Aba Estoque)
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Estoque');
     var lastRow = sheet.getLastRow();
     var itemsRange = sheet.getRange('B7:B' + lastRow).getValues();

@@ -33,7 +33,11 @@ import {
   Pencil,
   Image as ImageIcon,
   Cloud,
-  CloudOff
+  CloudOff,
+  Send,
+  Users,
+  Copy,
+  Download
 } from 'lucide-react';
 import A4PrintModal from './A4PrintModal';
 import SheetItemPicker from './SheetItemPicker';
@@ -138,6 +142,30 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const [cloudStatus, setCloudStatus] = useState({ enabled: false, lastLoadAt: null, lastSyncAt: null, error: null });
   const [syncingCloud, setSyncingCloud] = useState(false);
 
+  // Contacts, Tracking & Direct Email Composer state
+  const [contacts, setContacts] = useState([]);
+  const [emailLogs, setEmailLogs] = useState([]);
+  const [emailQuota, setEmailQuota] = useState({ enabled: false, remainingDailyQuota: null, error: null });
+  const [loadingContacts, setLoadingContacts] = useState(false);
+  const [trackingInputs, setTrackingInputs] = useState({});
+  const [savingTrackingCode, setSavingTrackingCode] = useState('');
+  const [contactSearch, setContactSearch] = useState('');
+  const [contactFilter, setContactFilter] = useState('all'); // 'all' | 'subscribed' | 'order_only' | 'unsubscribed'
+  const [isAddingContact, setIsAddingContact] = useState(false);
+  const [newContactName, setNewContactName] = useState('');
+  const [newContactEmail, setNewContactEmail] = useState('');
+  const [newContactPhone, setNewContactPhone] = useState('');
+  const [newContactConsent, setNewContactConsent] = useState(true);
+  const [emailMode, setEmailMode] = useState('single'); // 'single' | 'all'
+  const [emailRecipient, setEmailRecipient] = useState('');
+  const [emailRecipientName, setEmailRecipientName] = useState('');
+  const [emailOrderCode, setEmailOrderCode] = useState('');
+  const [emailTrackingCode, setEmailTrackingCode] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailMessage, setEmailMessage] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailSendResult, setEmailSendResult] = useState(null);
+
   const fetchCloudStatus = async (authToken = token) => {
     if (!authToken) return;
     try {
@@ -184,6 +212,15 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       if (res.ok) {
         const data = await res.json();
         setOrders(data);
+        setTrackingInputs((prev) => {
+          const next = { ...prev };
+          for (const ord of data) {
+            if (next[ord.code] === undefined) {
+              next[ord.code] = ord.trackingCode || '';
+            }
+          }
+          return next;
+        });
       } else if (res.status === 401 || res.status === 403) {
         handleLogout();
       }
@@ -619,8 +656,256 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       fetchStock(token);
       fetchAddons(token);
       fetchCloudStatus(token);
+      fetchContacts(token);
     }
   }, [token]);
+
+  // Fetch contacts, RGPD permissions & Apps Script email quota
+  const fetchContacts = async (authToken = token) => {
+    if (!authToken) return;
+    setLoadingContacts(true);
+    try {
+      const res = await fetch(apiUrl('/api/admin/contacts'), {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setContacts(Array.isArray(data.contacts) ? data.contacts : []);
+        setEmailLogs(Array.isArray(data.emailLogs) ? data.emailLogs : []);
+        if (data.quota) setEmailQuota(data.quota);
+      }
+    } catch (err) {
+      console.error('Error fetching contacts:', err);
+    } finally {
+      setLoadingContacts(false);
+    }
+  };
+
+  // Save order tracking code & optionally notify customer directly by email
+  const handleSaveOrderTracking = async (ord, sendEmail = false) => {
+    const trackingValue = String(trackingInputs[ord.code] ?? ord.trackingCode ?? '').trim();
+    if (sendEmail && !ord.customerEmail) {
+      alert('Esta encomenda não possui e-mail registado.');
+      return;
+    }
+
+    setSavingTrackingCode(ord.code);
+    try {
+      const res = await fetch(apiUrl(`/api/admin/orders/${encodeURIComponent(ord.code)}/tracking`), {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          trackingCode: trackingValue,
+          sendEmail
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        fetchOrders(token);
+        fetchContacts(token);
+        if (sendEmail) {
+          if (data.emailSent) {
+            alert(`✅ Código de rastreio salvo e e-mail enviado para ${ord.customerEmail}!`);
+          } else {
+            alert(`Código salvo, mas o e-mail falhou: ${data.emailError || 'Atualize o Apps Script para enviar e-mails.'}`);
+          }
+        } else {
+          alert('✅ Código de rastreio guardado com sucesso!');
+        }
+      } else {
+        alert(data.error || 'Erro ao guardar código de rastreio.');
+      }
+    } catch (err) {
+      alert('Erro ao guardar rastreio: ' + err.message);
+    } finally {
+      setSavingTrackingCode('');
+    }
+  };
+
+  const handleOpenEmailForCustomer = ({ email, name, orderCode = '', trackingCode = '' }) => {
+    setEmailMode('single');
+    setEmailRecipient(email || '');
+    setEmailRecipientName(name || '');
+    setEmailOrderCode(orderCode || '');
+    setEmailTrackingCode(trackingCode || '');
+    setEmailSendResult(null);
+    if (trackingCode && !emailSubject) {
+      setEmailSubject(`Rastreio da Encomenda ${orderCode || ''} - KM Personalizados`.trim());
+      setEmailMessage(
+        `Olá {nome}!\n\nA sua encomenda ${orderCode || '{codigo}'} foi enviada!\nCódigo de rastreio: {rastreio}\n\nQualquer dúvida, estamos à disposição.`
+      );
+    }
+    setActiveTab('contacts');
+  };
+
+  const handleSendAdminEmail = async (e) => {
+    e.preventDefault();
+    setEmailSendResult(null);
+
+    if (!emailSubject.trim() || !emailMessage.trim()) {
+      alert('Preencha o assunto e a mensagem do e-mail.');
+      return;
+    }
+    if (emailMode === 'single' && !emailRecipient.trim()) {
+      alert('Selecione um cliente ou digite o e-mail de destino.');
+      return;
+    }
+
+    const subscribedCount = contacts.filter((c) => c.marketingConsent === true && !c.unsubscribed).length;
+    if (emailMode === 'all') {
+      if (subscribedCount === 0) {
+        alert('Ainda não há clientes que autorizaram promoções/novidades (RGPD).');
+        return;
+      }
+      if (!confirm(`Confirmar envio deste e-mail para todos os ${subscribedCount} inscritos autorizados?`)) {
+        return;
+      }
+    }
+
+    setSendingEmail(true);
+    try {
+      const res = await fetch(apiUrl('/api/admin/email/send'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          mode: emailMode,
+          recipientEmail: emailRecipient.trim(),
+          recipientName: emailRecipientName.trim(),
+          orderCode: emailOrderCode.trim(),
+          trackingCode: emailTrackingCode.trim(),
+          subject: emailSubject.trim(),
+          message: emailMessage
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setEmailSendResult({
+          type: 'success',
+          text: `✅ E-mail enviado com sucesso para ${data.sentCount} destinatário(s)${data.failedCount ? ` (${data.failedCount} falhou)` : ''}!`
+        });
+        if (typeof data.remainingDailyQuota === 'number') {
+          setEmailQuota((prev) => ({ ...prev, enabled: true, remainingDailyQuota: data.remainingDailyQuota }));
+        }
+        fetchContacts(token);
+      } else {
+        setEmailSendResult({
+          type: 'error',
+          text: data.error || 'Erro ao enviar e-mail.',
+          needsScriptUpdate: Boolean(data.needsScriptUpdate)
+        });
+      }
+    } catch (err) {
+      setEmailSendResult({ type: 'error', text: 'Erro de conexão: ' + err.message });
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const handleAddManualContact = async (e) => {
+    e.preventDefault();
+    if (!newContactEmail.trim()) {
+      alert('Informe o e-mail do contacto.');
+      return;
+    }
+    try {
+      const res = await fetch(apiUrl('/api/admin/contacts'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          name: newContactName.trim() || 'Cliente',
+          email: newContactEmail.trim(),
+          phone: newContactPhone.trim(),
+          marketingConsent: Boolean(newContactConsent)
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setNewContactName('');
+        setNewContactEmail('');
+        setNewContactPhone('');
+        setNewContactConsent(true);
+        setIsAddingContact(false);
+        fetchContacts(token);
+      } else {
+        alert(data.error || 'Erro ao adicionar contacto.');
+      }
+    } catch (err) {
+      alert('Erro ao salvar contacto: ' + err.message);
+    }
+  };
+
+  const handleToggleContactConsent = async (c) => {
+    const nextAllowed = !(c.marketingConsent === true && !c.unsubscribed);
+    try {
+      const res = await fetch(apiUrl(`/api/admin/contacts/${encodeURIComponent(c.id)}`), {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ marketingConsent: nextAllowed })
+      });
+      if (res.ok) fetchContacts(token);
+    } catch (err) {
+      alert('Erro ao atualizar permissão: ' + err.message);
+    }
+  };
+
+  const handleDeleteContact = async (c) => {
+    if (!confirm(`Remover o contacto ${c.email} da lista?`)) return;
+    try {
+      const res = await fetch(apiUrl(`/api/admin/contacts/${encodeURIComponent(c.id)}`), {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) fetchContacts(token);
+    } catch (err) {
+      alert('Erro ao remover contacto: ' + err.message);
+    }
+  };
+
+  const handleExportContactsCsv = () => {
+    const headers = ['Nome', 'Email', 'Telemovel', 'Ultima_Encomenda', 'Status_RGPD', 'Data_Consentimento'];
+    const rows = contacts.map((c) => {
+      const status = c.unsubscribed ? 'Descadastrado' : c.marketingConsent ? 'Autorizado' : 'Somente Encomenda';
+      return [
+        `"${String(c.name || '').replace(/"/g, '""')}"`,
+        `"${String(c.email || '').replace(/"/g, '""')}"`,
+        `"${String(c.phone || '').replace(/"/g, '""')}"`,
+        `"${String(c.lastOrderCode || '').replace(/"/g, '""')}"`,
+        `"${status}"`,
+        `"${String(c.marketingConsentAt || c.createdAt || '')}"`
+      ].join(',');
+    });
+    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `clientes-km-personalizados-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const buildWhatsAppTrackingUrl = (phone, name, code, tracking) => {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (!digits) return null;
+    const intl = digits.startsWith('351') || digits.length > 10 ? digits : `351${digits}`;
+    const firstName = String(name || 'Cliente').split(' ')[0];
+    const msg = tracking
+      ? `Olá ${firstName}! A sua encomenda ${code || ''} da KM Personalizados já tem código de rastreio: ${tracking}. Pode acompanhar também em https://kmpersonalisados.art`
+      : `Olá ${firstName}! Temos novidades sobre a sua encomenda ${code || ''} na KM Personalizados!`;
+    return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
+  };
 
   // Login action
   const handleLogin = async (e) => {
@@ -649,6 +934,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
         fetchStock(data.token);
         fetchAddons(data.token);
         fetchCloudStatus(data.token);
+        fetchContacts(data.token);
       } else {
         const err = await res.json().catch(() => ({}));
         setLoginError(err.error || 'Utilizador ou palavra-passe incorretos.');
@@ -779,8 +1065,29 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     return (
       o.code?.toLowerCase().includes(q) ||
       o.customerName?.toLowerCase().includes(q) ||
-      o.customerPhone?.includes(q)
+      o.customerPhone?.includes(q) ||
+      o.customerEmail?.toLowerCase().includes(q) ||
+      o.trackingCode?.toLowerCase().includes(q)
     );
+  });
+
+  const subscribedContactsCount = contacts.filter(
+    (c) => c.marketingConsent === true && c.unsubscribed !== true
+  ).length;
+
+  const filteredContacts = contacts.filter((c) => {
+    const q = contactSearch.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      c.name?.toLowerCase().includes(q) ||
+      c.email?.toLowerCase().includes(q) ||
+      c.phone?.toLowerCase().includes(q) ||
+      c.lastOrderCode?.toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    if (contactFilter === 'subscribed') return c.marketingConsent === true && !c.unsubscribed;
+    if (contactFilter === 'order_only') return !c.marketingConsent && !c.unsubscribed;
+    if (contactFilter === 'unsubscribed') return c.unsubscribed === true;
+    return true;
   });
 
   return (
@@ -956,6 +1263,21 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                 <Gift className="w-4 h-4 shrink-0" />
                 <span>Embalagens & Extras ({addons.length})</span>
               </button>
+
+              <button
+                onClick={() => {
+                  setActiveTab('contacts');
+                  fetchContacts();
+                }}
+                className={`py-2 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer shrink-0 ${
+                  activeTab === 'contacts'
+                    ? 'bg-brand text-atelier-50 shadow-xs'
+                    : 'hover:bg-atelier-100 text-atelier-700'
+                }`}
+              >
+                <Mail className="w-4 h-4 shrink-0" />
+                <span>Clientes & E-mails ({contacts.length})</span>
+              </button>
             </div>
 
             {/* Cloud Persistence Status Strip */}
@@ -1054,6 +1376,16 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                                 ({ord.customerPhone})
                               </span>
                             )}
+                            {ord.customerEmail && (
+                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-atelier-100 text-atelier-700 font-medium">
+                                {ord.customerEmail}
+                              </span>
+                            )}
+                            {ord.marketingConsent && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                                Aceita Promoções
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto pt-1 sm:pt-0">
@@ -1110,6 +1442,87 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
+                          </div>
+                        </div>
+
+                        {/* Tracking Code & Direct Notification Strip */}
+                        <div className="p-2.5 sm:p-3 rounded-xl bg-atelier-50/80 border border-atelier-200/80 flex flex-col lg:flex-row lg:items-center gap-2 text-xs">
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <Truck className="w-4 h-4 text-brand shrink-0" />
+                            <input
+                              type="text"
+                              placeholder="Código de rastreio CTT / InPost (Ex: EA123456789PT)"
+                              value={trackingInputs[ord.code] ?? ord.trackingCode ?? ''}
+                              onChange={(e) =>
+                                setTrackingInputs((prev) => ({
+                                  ...prev,
+                                  [ord.code]: e.target.value.toUpperCase()
+                                }))
+                              }
+                              className="w-full px-3 py-1.5 text-xs font-mono uppercase rounded-lg border border-atelier-300 bg-white focus:outline-none focus:border-brand"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={savingTrackingCode === ord.code}
+                              onClick={() => handleSaveOrderTracking(ord, false)}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-atelier-300 hover:bg-atelier-100 text-atelier-700 font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              <span>Guardar Rastreio</span>
+                            </button>
+
+                            {ord.customerEmail && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={savingTrackingCode === ord.code}
+                                  onClick={() => handleSaveOrderTracking(ord, true)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                                  title="Guarda o código e dispara e-mail automático direto pelo painel"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>{savingTrackingCode === ord.code ? 'A enviar...' : 'Enviar Rastreio E-mail'}</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOpenEmailForCustomer({
+                                      email: ord.customerEmail,
+                                      name: ord.customerName,
+                                      orderCode: ord.code,
+                                      trackingCode: trackingInputs[ord.code] ?? ord.trackingCode ?? ''
+                                    })
+                                  }
+                                  className="px-2.5 py-1.5 rounded-lg bg-atelier-100 hover:bg-atelier-200 text-brand-dark font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                                  title="Abrir compositor para escrever e-mail particular"
+                                >
+                                  <Mail className="w-3.5 h-3.5" />
+                                  <span>Escrever E-mail</span>
+                                </button>
+                              </>
+                            )}
+
+                            {ord.customerPhone && (
+                              <a
+                                href={buildWhatsAppTrackingUrl(
+                                  ord.customerPhone,
+                                  ord.customerName,
+                                  ord.code,
+                                  trackingInputs[ord.code] ?? ord.trackingCode ?? ''
+                                )}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 font-semibold text-[11px] flex items-center gap-1"
+                                title="Opcional: abre o WhatsApp com a mensagem já preenchida"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                                <span>WhatsApp</span>
+                              </a>
+                            )}
                           </div>
                         </div>
 
@@ -2580,6 +2993,504 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                   </div>
                 )}
 
+              </div>
+            )}
+
+            {/* Tab 6: Contacts & Direct Email Marketing */}
+            {activeTab === 'contacts' && (
+              <div className="p-3 sm:p-6 overflow-y-auto space-y-5 flex-1">
+                {/* Summary & Apps Script Quota Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-atelier-50 border border-atelier-200">
+                    <span className="text-[11px] font-bold text-atelier-500 uppercase block">Total de Clientes</span>
+                    <span className="text-xl font-extrabold text-brand-dark">{contacts.length}</span>
+                    <span className="text-[11px] text-atelier-500 block">Com e-mail e telemóvel associado</span>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                    <span className="text-[11px] font-bold text-emerald-700 uppercase block">Autorizados (RGPD)</span>
+                    <span className="text-xl font-extrabold text-emerald-900">{subscribedContactsCount}</span>
+                    <span className="text-[11px] text-emerald-700 block">Recebem promoções & novidades</span>
+                  </div>
+
+                  <div className={`p-3.5 rounded-2xl border ${emailQuota.enabled ? 'bg-blue-50/70 border-blue-200' : 'bg-amber-50/80 border-amber-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[11px] font-bold uppercase ${emailQuota.enabled ? 'text-blue-700' : 'text-amber-800'}`}>
+                        Envio Direto Google
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => fetchContacts()}
+                        className="text-[11px] font-bold underline cursor-pointer text-brand-dark"
+                      >
+                        Atualizar
+                      </button>
+                    </div>
+                    {emailQuota.enabled ? (
+                      <>
+                        <span className="text-xl font-extrabold text-blue-950 block">
+                          {emailQuota.remainingDailyQuota ?? '--'} / dia
+                        </span>
+                        <span className="text-[11px] text-blue-700 block">Cota restante hoje no Apps Script</span>
+                      </>
+                    ) : (
+                      <p className="text-[11px] text-amber-900 mt-1 leading-snug">
+                        Atualize o <code>scripts/google-apps-script.gs</code> no seu Google Apps Script e autorize o envio de e-mails para ativar.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Direct Email Composer */}
+                <form
+                  onSubmit={handleSendAdminEmail}
+                  className="bg-white rounded-2xl border border-atelier-200 shadow-xs p-4 sm:p-5 space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-atelier-100 pb-3">
+                    <div>
+                      <h4 className="font-serif font-bold text-base text-brand-dark flex items-center gap-2">
+                        <Send className="w-4 h-4 text-brand" />
+                        <span>Enviar E-mail Direto pela Área Admin</span>
+                      </h4>
+                      <p className="text-[11px] text-atelier-500">
+                        Dispara diretamente pelo seu Gmail/Apps Script sem precisar sair do painel.
+                      </p>
+                    </div>
+
+                    {/* Mode Toggle: Particular vs Todos */}
+                    <div className="inline-flex rounded-xl bg-atelier-100 p-1 text-xs font-bold shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailMode('single');
+                          setEmailSendResult(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                          emailMode === 'single' ? 'bg-brand text-white shadow-2xs' : 'text-atelier-700 hover:text-brand-dark'
+                        }`}
+                      >
+                        Particular (1 Cliente)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailMode('all');
+                          setEmailSendResult(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                          emailMode === 'all' ? 'bg-brand text-white shadow-2xs' : 'text-atelier-700 hover:text-brand-dark'
+                        }`}
+                      >
+                        Todos Autorizados ({subscribedContactsCount})
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick Templates */}
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="font-semibold text-atelier-600">Modelos rápidos:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailMode('single');
+                        setEmailSubject(`Código de Rastreio da sua Encomenda ${emailOrderCode || ''} - KM Personalizados`.trim());
+                        setEmailMessage(
+                          `Olá {nome}!\n\nA sua encomenda {codigo} foi enviada!\nCódigo de rastreio: {rastreio}\n\nObrigado pela confiança na KM Personalizados!`
+                        );
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-atelier-100 hover:bg-atelier-200 text-brand-dark font-semibold cursor-pointer"
+                    >
+                      + Enviar Rastreio CTT
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailMode('all');
+                        setEmailSubject('Novidade & Promoção Especial - KM Personalizados');
+                        setEmailMessage(
+                          `Olá {nome}!\n\nTemos novidades especiais no nosso ateliê de bótons ímãs personalizados!\nAproveite esta semana condições especiais nos nossos kits em https://kmpersonalisados.art.\n\nEsperamos a sua visita!`
+                        );
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-atelier-100 hover:bg-atelier-200 text-brand-dark font-semibold cursor-pointer"
+                    >
+                      + Promoção / Novidade (Todos)
+                    </button>
+                  </div>
+
+                  {emailMode === 'single' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="lg:col-span-2">
+                        <label className="block text-[11px] font-semibold text-atelier-700 mb-1">
+                          Escolher Cliente (E-mail + Telemóvel associado)
+                        </label>
+                        <select
+                          value={emailRecipient}
+                          onChange={(e) => {
+                            const selected = contacts.find((c) => c.email === e.target.value);
+                            setEmailRecipient(e.target.value);
+                            if (selected) {
+                              setEmailRecipientName(selected.name || '');
+                              if (selected.lastOrderCode) setEmailOrderCode(selected.lastOrderCode);
+                            }
+                          }}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
+                        >
+                          <option value="">-- Selecione na lista ou digite abaixo --</option>
+                          {contacts.map((c) => (
+                            <option key={c.id || c.email} value={c.email}>
+                              {c.name} • {c.email} {c.phone ? `(${c.phone})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-atelier-700 mb-1">
+                          E-mail de Destino *
+                        </label>
+                        <input
+                          type="email"
+                          required={emailMode === 'single'}
+                          placeholder="cliente@email.com"
+                          value={emailRecipient}
+                          onChange={(e) => setEmailRecipient(e.target.value)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-atelier-700 mb-1">
+                          Código Rastreio / Encomenda (opcional)
+                        </label>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="#BOT-1234"
+                            value={emailOrderCode}
+                            onChange={(e) => setEmailOrderCode(e.target.value.toUpperCase())}
+                            className="w-1/2 px-2.5 py-2 text-xs font-mono rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Rastreio"
+                            value={emailTrackingCode}
+                            onChange={(e) => setEmailTrackingCode(e.target.value.toUpperCase())}
+                            className="w-1/2 px-2.5 py-2 text-xs font-mono rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                      Será enviado apenas para os <strong>{subscribedContactsCount}</strong> cliente(s) que marcaram a opção de receber promoções/novidades (RGPD), incluindo link automático de cancelamento com 1 clique no rodapé.
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-atelier-700 mb-1">
+                        Assunto do E-mail *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ex: Novidades da semana ou Código de Rastreio..."
+                        value={emailSubject}
+                        onChange={(e) => setEmailSubject(e.target.value)}
+                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[11px] font-semibold text-atelier-700">
+                          Mensagem *
+                        </label>
+                        <span className="text-[10px] text-atelier-500">
+                          Atalhos automáticos: <code>{'{nome}'}</code>, <code>{'{codigo}'}</code>, <code>{'{rastreio}'}</code>
+                        </span>
+                      </div>
+                      <textarea
+                        rows={5}
+                        required
+                        placeholder="Escreva a sua mensagem aqui..."
+                        value={emailMessage}
+                        onChange={(e) => setEmailMessage(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
+                      />
+                    </div>
+                  </div>
+
+                  {emailSendResult && (
+                    <div
+                      className={`p-3 rounded-xl text-xs border ${
+                        emailSendResult.type === 'success'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                      }`}
+                    >
+                      <p className="font-semibold">{emailSendResult.text}</p>
+                      {emailSendResult.needsScriptUpdate && (
+                        <p className="mt-1 text-[11px]">
+                          Passo único no Google: abra a planilha ➔ Extensões ➔ Apps Script ➔ cole o ficheiro atualizado <code>scripts/google-apps-script.gs</code> ➔ Implantar ➔ Nova implantação (autorize a permissão de envio de e-mails quando o Google pedir).
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={sendingEmail}
+                      className="px-5 py-2.5 bg-brand hover:bg-brand-dark disabled:bg-atelier-300 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>
+                        {sendingEmail
+                          ? 'A enviar...'
+                          : emailMode === 'all'
+                          ? `Enviar para Todos (${subscribedContactsCount})`
+                          : 'Enviar E-mail Particular'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Contacts Database Table / Cards */}
+                <div className="bg-white rounded-2xl border border-atelier-200 shadow-xs p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <h4 className="font-serif font-bold text-sm sm:text-base text-brand-dark flex items-center gap-2">
+                      <Users className="w-4 h-4 text-brand" />
+                      <span>Lista de Clientes (E-mail & Telemóvel Associado)</span>
+                    </h4>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingContact(!isAddingContact)}
+                        className="px-3 py-1.5 rounded-xl bg-brand hover:bg-brand-dark text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{isAddingContact ? 'Fechar' : '+ Novo Contacto'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleExportContactsCsv}
+                        disabled={contacts.length === 0}
+                        className="px-3 py-1.5 rounded-xl bg-atelier-100 hover:bg-atelier-200 disabled:opacity-50 text-atelier-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Exportar CSV</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {isAddingContact && (
+                    <form
+                      onSubmit={handleAddManualContact}
+                      className="p-3.5 rounded-xl bg-atelier-50 border border-atelier-200 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end text-xs"
+                    >
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Nome</label>
+                        <input
+                          type="text"
+                          placeholder="Maria Silva"
+                          value={newContactName}
+                          onChange={(e) => setNewContactName(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-atelier-300 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">E-mail *</label>
+                        <input
+                          type="email"
+                          required
+                          placeholder="maria@email.com"
+                          value={newContactEmail}
+                          onChange={(e) => setNewContactEmail(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-atelier-300 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1">Telemóvel / WhatsApp</label>
+                        <input
+                          type="tel"
+                          placeholder="+351 912 345 678"
+                          value={newContactPhone}
+                          onChange={(e) => setNewContactPhone(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-atelier-300 bg-white"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={newContactConsent}
+                            onChange={(e) => setNewContactConsent(e.target.checked)}
+                            className="accent-brand"
+                          />
+                          <span>Promoções</span>
+                        </label>
+                        <button
+                          type="submit"
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                        >
+                          Guardar
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Search & RGPD Filter */}
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-atelier-400 absolute left-3 top-2.5" />
+                      <input
+                        type="text"
+                        placeholder="Procurar por nome, e-mail, telemóvel ou código #BOT..."
+                        value={contactSearch}
+                        onChange={(e) => setContactSearch(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
+                      />
+                    </div>
+                    <select
+                      value={contactFilter}
+                      onChange={(e) => setContactFilter(e.target.value)}
+                      className="px-3 py-2 text-xs rounded-xl border border-atelier-300 bg-white font-semibold"
+                    >
+                      <option value="all">Todos ({contacts.length})</option>
+                      <option value="subscribed">Autorizados Promoções ({subscribedContactsCount})</option>
+                      <option value="order_only">Somente Encomenda</option>
+                      <option value="unsubscribed">Descadastrados</option>
+                    </select>
+                  </div>
+
+                  {loadingContacts ? (
+                    <p className="text-center py-6 text-xs text-atelier-500">A carregar contactos...</p>
+                  ) : filteredContacts.length === 0 ? (
+                    <p className="text-center py-8 text-xs text-atelier-500">
+                      Nenhum contacto registado ainda neste filtro.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {filteredContacts.map((c) => {
+                        const isSubscribed = c.marketingConsent === true && !c.unsubscribed;
+                        const waUrl = buildWhatsAppTrackingUrl(c.phone, c.name, c.lastOrderCode, '');
+                        return (
+                          <div
+                            key={c.id || c.email}
+                            className="p-3 rounded-xl border border-atelier-200 bg-atelier-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                          >
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-brand-dark">{c.name || 'Cliente'}</span>
+                                {c.lastOrderCode && (
+                                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-atelier-200/80 text-brand-dark font-bold">
+                                    {c.lastOrderCode}
+                                  </span>
+                                )}
+                                <span
+                                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                                    c.unsubscribed
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      : isSubscribed
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : 'bg-atelier-100 text-atelier-600 border border-atelier-200'
+                                  }`}
+                                >
+                                  {c.unsubscribed ? 'Descadastrado' : isSubscribed ? 'Aceita Promoções' : 'Só Encomenda'}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-3 text-[11px] text-atelier-600">
+                                <span className="flex items-center gap-1">
+                                  <Mail className="w-3 h-3 text-brand" />
+                                  {c.email}
+                                </span>
+                                {c.phone && (
+                                  <span className="flex items-center gap-1">
+                                    <Phone className="w-3 h-3 text-emerald-600" />
+                                    {c.phone}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenEmailForCustomer({
+                                    email: c.email,
+                                    name: c.name,
+                                    orderCode: c.lastOrderCode || ''
+                                  })
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>E-mail Particular</span>
+                              </button>
+
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 font-semibold text-[11px] flex items-center gap-1"
+                                >
+                                  <Phone className="w-3 h-3" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleContactConsent(c)}
+                                className="px-2 py-1.5 rounded-lg bg-white border border-atelier-300 hover:bg-atelier-100 text-[11px] text-atelier-700 cursor-pointer"
+                                title="Alternar autorização de promoções"
+                              >
+                                {isSubscribed ? 'Pausar Promo' : 'Autorizar Promo'}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteContact(c)}
+                                className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                title="Remover contacto"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sent Email Logs */}
+                {emailLogs.length > 0 && (
+                  <div className="bg-white rounded-2xl border border-atelier-200 p-4 space-y-2">
+                    <h5 className="text-xs font-bold text-brand-dark uppercase tracking-wider">
+                      Últimos E-mails Enviados pelo Painel
+                    </h5>
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto text-[11px]">
+                      {emailLogs.slice(0, 15).map((log) => (
+                        <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-atelier-50 border border-atelier-100">
+                          <div>
+                            <span className="font-bold text-brand-dark">{log.subject}</span>
+                            <span className="text-atelier-500 ml-2">({log.toPreview})</span>
+                            {log.error && <span className="text-rose-600 ml-2">• {log.error}</span>}
+                          </div>
+                          <span className="text-atelier-400">
+                            {log.recipientsCount} enviado(s) • {new Date(log.sentAt).toLocaleString('pt-PT')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

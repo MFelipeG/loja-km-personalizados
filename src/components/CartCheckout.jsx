@@ -10,6 +10,7 @@ import {
   Sparkles,
   MapPin,
   Phone,
+  Mail,
   User,
   ArrowRight,
   Gift,
@@ -38,6 +39,8 @@ export default function CartCheckout({
   // Form states (Portugal)
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [postalCode, setPostalCode] = useState('');
   const [street, setStreet] = useState('');
   const [number, setNumber] = useState('');
@@ -176,6 +179,11 @@ export default function CartCheckout({
       alert('Por favor, informe o seu contacto telefónico / WhatsApp.');
       return;
     }
+    const cleanEmail = customerEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      alert('Por favor, informe um e-mail válido para acompanhar a encomenda e o rastreio.');
+      return;
+    }
     if (items.length < 2) {
       alert('O pedido mínimo é de 2 bótons ímãs.');
       return;
@@ -186,6 +194,8 @@ export default function CartCheckout({
       const payload = {
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
+        customerEmail: cleanEmail,
+        marketingConsent: Boolean(marketingConsent),
         kitId: targetKit?.id || 'personalizado',
         kitName: matchedKitName,
         quantity: items.length,
@@ -656,7 +666,37 @@ export default function CartCheckout({
                       className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
                     />
                   </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-atelier-700 mb-1">
+                      O Seu E-mail (Para acompanhar a encomenda e receber o rastreio) *
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-atelier-400 absolute left-3 top-2.5 pointer-events-none" />
+                      <input
+                        type="email"
+                        placeholder="Ex: maria@email.com"
+                        value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-xl border border-atelier-300 focus:outline-none focus:border-brand"
+                      />
+                    </div>
+                  </div>
                 </div>
+
+                {/* RGPD Optional Marketing Consent */}
+                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-atelier-200 bg-atelier-50/70 hover:bg-atelier-50 cursor-pointer text-[11px] text-atelier-700 leading-snug">
+                  <input
+                    type="checkbox"
+                    checked={marketingConsent}
+                    onChange={(e) => setMarketingConsent(e.target.checked)}
+                    className="accent-brand mt-0.5 w-3.5 h-3.5 shrink-0 cursor-pointer"
+                  />
+                  <span>
+                    Quero receber <strong>promoções, novidades e cupões</strong> da KM Personalizados por e-mail{' '}
+                    <span className="text-atelier-500">(opcional — pode cancelar a qualquer momento).</span>
+                  </span>
+                </label>
               </div>
 
               {/* Delivery Address (Portugal Postal Code) */}
