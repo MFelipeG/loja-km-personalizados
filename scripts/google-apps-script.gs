@@ -143,3 +143,7 @@ function doPost(e) {
     return jsonResponse({ success: false, error: err.message });
   }
 }
+
+function autorizarEmail() {
+  Logger.log('Cota diária restante: ' + MailApp.getRemainingDailyQuota());
+}

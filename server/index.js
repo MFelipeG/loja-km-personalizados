@@ -177,9 +177,10 @@ function saveLocalDb(data) {
 async function syncDbToCloud(data) {
   const webhookUrl = data?.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
   if (!webhookUrl) return { success: false, error: 'Webhook URL missing' };
+  let timer = null;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    timer = setTimeout(() => controller.abort(), 25000);
     const res = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -210,8 +211,12 @@ async function syncDbToCloud(data) {
     cloudSyncStatus.error = parsed?.error || 'Resposta inesperada do Google Apps Script';
     return { success: false, error: cloudSyncStatus.error };
   } catch (err) {
-    cloudSyncStatus.error = err.message;
-    return { success: false, error: err.message };
+    if (timer) clearTimeout(timer);
+    const friendlyErr = err?.name === 'AbortError'
+      ? 'O Google Drive demorou mais de 25s para responder. Tente novamente em alguns segundos.'
+      : err.message;
+    cloudSyncStatus.error = friendlyErr;
+    return { success: false, error: friendlyErr };
   }
 }
 
@@ -233,9 +238,10 @@ async function loadDbFromCloud() {
   const local = getDb();
   const webhookUrl = local?.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
   if (!webhookUrl) return;
+  let timer = null;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    timer = setTimeout(() => controller.abort(), 15000);
     const url = `${webhookUrl}?action=loadDb&key=${encodeURIComponent(CLOUD_DB_SECRET)}`;
     const res = await fetch(url, {
       method: 'GET',
