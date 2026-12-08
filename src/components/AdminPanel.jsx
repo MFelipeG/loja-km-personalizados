@@ -82,6 +82,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const [isAddingAddon, setIsAddingAddon] = useState(false);
   const [newAddonName, setNewAddonName] = useState('');
   const [newAddonPrice, setNewAddonPrice] = useState('');
+  const [newAddonStock, setNewAddonStock] = useState('');
   const [newAddonCategory, setNewAddonCategory] = useState('caixas');
   const [newAddonSheetItem, setNewAddonSheetItem] = useState('');
   const [newAddonDesc, setNewAddonDesc] = useState('');
@@ -104,7 +105,9 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
   const [editingAddon, setEditingAddon] = useState(null);
   const [editAddonName, setEditAddonName] = useState('');
   const [editAddonPrice, setEditAddonPrice] = useState('');
+  const [editAddonStock, setEditAddonStock] = useState('');
   const [editAddonCategory, setEditAddonCategory] = useState('caixas');
+  const [adjustingAddonStockId, setAdjustingAddonStockId] = useState('');
   const [editAddonSheetItem, setEditAddonSheetItem] = useState('');
   const [editAddonDesc, setEditAddonDesc] = useState('');
   const [editAddonImageFile, setEditAddonImageFile] = useState(null);
@@ -516,6 +519,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       formData.append('name', newAddonName.trim());
       formData.append('price', Number(newAddonPrice) || 0);
       formData.append('category', newAddonCategory || 'caixas');
+      if (newAddonStock !== '') formData.append('stockQuantity', String(Math.max(0, Math.floor(Number(newAddonStock) || 0))));
       if (newAddonSheetItem) formData.append('sheetItemName', newAddonSheetItem.trim());
       if (newAddonDesc) formData.append('description', newAddonDesc.trim());
       if (newAddonImageFile) {
@@ -532,6 +536,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       if (res.ok) {
         setNewAddonName('');
         setNewAddonPrice('');
+        setNewAddonStock('');
         setNewAddonCategory('caixas');
         setNewAddonSheetItem('');
         setNewAddonDesc('');
@@ -590,11 +595,42 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
     }
   };
 
+  // Quick manual stock adjustment (-1 sale / +1 restock) directly from addon card
+  const handleQuickAdjustAddonStock = async (addon, delta) => {
+    if (adjustingAddonStockId) return;
+    setAdjustingAddonStockId(addon.id);
+    try {
+      const res = await fetch(apiUrl(`/api/admin/addons/${encodeURIComponent(addon.id)}/stock`), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          delta,
+          deductFromSheet: delta < 0
+        })
+      });
+      if (res.ok) {
+        fetchAddons(token);
+        fetchCloudStatus(token);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Erro ao atualizar estoque do item.');
+      }
+    } catch (err) {
+      alert('Erro ao ajustar estoque: ' + err.message);
+    } finally {
+      setAdjustingAddonStockId('');
+    }
+  };
+
   // Handle start editing addon
   const handleStartEditAddon = (addon) => {
     setEditingAddon(addon);
     setEditAddonName(addon.name || '');
     setEditAddonPrice(addon.price !== undefined ? addon.price : '');
+    setEditAddonStock(typeof addon.stockQuantity === 'number' ? String(addon.stockQuantity) : '');
     setEditAddonCategory(addon.category || 'caixas');
     setEditAddonSheetItem(addon.sheetItemName || '');
     setEditAddonDesc(addon.description || '');
@@ -618,6 +654,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
       formData.append('name', editAddonName.trim());
       formData.append('price', Number(editAddonPrice) || 0);
       formData.append('category', editAddonCategory || 'caixas');
+      formData.append('stockQuantity', editAddonStock === '' ? '' : String(Math.max(0, Math.floor(Number(editAddonStock) || 0))));
       formData.append('sheetItemName', editAddonSheetItem.trim());
       formData.append('description', editAddonDesc.trim());
       formData.append('removeImage', editAddonRemoveImage ? 'true' : 'false');
@@ -2536,7 +2573,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-atelier-700 mb-1">
                           Nome do Produto / Embalagem *
@@ -2582,6 +2619,24 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                           onChange={(e) => setNewAddonPrice(e.target.value)}
                           className="w-full px-3 py-2 text-xs rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
                         />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-atelier-700 mb-1">
+                          Qtd. em Estoque
+                        </label>
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          placeholder="Ex: 50 (vazio = ilimitado)"
+                          value={newAddonStock}
+                          onChange={(e) => setNewAddonStock(e.target.value)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
+                        />
+                        <p className="text-[10px] text-atelier-500 mt-0.5 leading-tight">
+                          &gt;10: "Em estoque" • ≤10: "Disponível: X" • 0: oculto
+                        </p>
                       </div>
                     </div>
 
@@ -2726,9 +2781,31 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                                 </span>
                               </div>
 
-                              <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
-                                {getAddonCategoryLabel(addon.category)}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
+                                  {getAddonCategoryLabel(addon.category)}
+                                </span>
+
+                                {typeof addon.stockQuantity === 'number' ? (
+                                  addon.stockQuantity <= 0 ? (
+                                    <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                                      Esgotado (0) • Oculto no site
+                                    </span>
+                                  ) : addon.stockQuantity <= 10 ? (
+                                    <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                      Estoque: {addon.stockQuantity} un. (mostra qtd.)
+                                    </span>
+                                  ) : (
+                                    <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      Estoque: {addon.stockQuantity} un. ("Em estoque")
+                                    </span>
+                                  )
+                                ) : (
+                                  <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-atelier-100 text-atelier-600 border border-atelier-200">
+                                    Estoque ilimitado
+                                  </span>
+                                )}
+                              </div>
 
                               {addon.description && (
                                 <p className="text-[11px] text-atelier-600 line-clamp-2 mt-0.5 leading-snug">
@@ -2749,20 +2826,57 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between pt-2 border-t border-atelier-100 text-[11px]">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleAddon(addon.id, addon.active !== false)}
-                              className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
-                                addon.active !== false
-                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                  : 'bg-atelier-200 text-atelier-600 hover:bg-atelier-300'
-                              }`}
-                            >
-                              {addon.active !== false ? '● Ativo no Site' : '○ Pausado'}
-                            </button>
+                          {/* Quick Manual Stock Controls (WhatsApp / Direct Sales) */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-atelier-100 text-[11px]">
+                            <div className="flex items-center gap-1.5">
+                              {typeof addon.stockQuantity === 'number' ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={adjustingAddonStockId === addon.id || addon.stockQuantity <= 0}
+                                    onClick={() => handleQuickAdjustAddonStock(addon, -1)}
+                                    className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 disabled:opacity-40 text-rose-700 font-bold transition-colors cursor-pointer"
+                                    title="Dar baixa manual de 1 unidade (venda direta no WhatsApp / presencial)"
+                                  >
+                                    −1 Baixa
+                                  </button>
+                                  <span className="px-2 py-1 rounded-lg bg-atelier-50 border border-atelier-200 font-mono font-extrabold text-brand-dark min-w-[34px] text-center">
+                                    {addon.stockQuantity}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={adjustingAddonStockId === addon.id}
+                                    onClick={() => handleQuickAdjustAddonStock(addon, 1)}
+                                    className="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-40 text-emerald-700 font-bold transition-colors cursor-pointer"
+                                    title="Adicionar 1 unidade ao estoque"
+                                  >
+                                    +1
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditAddon(addon)}
+                                  className="px-2.5 py-1 rounded-lg bg-atelier-50 border border-atelier-200 hover:bg-atelier-100 text-atelier-600 font-semibold cursor-pointer"
+                                >
+                                  + Definir Estoque
+                                </button>
+                              )}
+                            </div>
 
                             <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleAddon(addon.id, addon.active !== false)}
+                                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                                  addon.active !== false
+                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'bg-atelier-200 text-atelier-600 hover:bg-atelier-300'
+                                }`}
+                              >
+                                {addon.active !== false ? '● Ativo' : '○ Pausado'}
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={() => handleStartEditAddon(addon)}
@@ -2809,7 +2923,7 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                       </div>
 
                       <form onSubmit={handleSaveEditAddon} className="p-5 space-y-4 text-xs">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-atelier-700 mb-1">
                               Nome do Produto / Embalagem *
@@ -2853,6 +2967,24 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
                               onChange={(e) => setEditAddonPrice(e.target.value)}
                               className="w-full px-3 py-2 rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
                             />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-atelier-700 mb-1">
+                              Quantidade em Estoque
+                            </label>
+                            <input
+                              type="number"
+                              step="1"
+                              min="0"
+                              placeholder="Vazio = ilimitado"
+                              value={editAddonStock}
+                              onChange={(e) => setEditAddonStock(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-atelier-300 bg-white focus:outline-none focus:border-brand"
+                            />
+                            <p className="text-[10px] text-atelier-500 mt-0.5">
+                              &gt;10: "Em estoque" • ≤10: "Disponível: X un." • 0: sai do site
+                            </p>
                           </div>
                         </div>
 

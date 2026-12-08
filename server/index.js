@@ -353,6 +353,13 @@ function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
+function parseStockQuantity(val) {
+  if (val === '' || val === null || val === undefined || val === 'null') return null;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return null;
+  return Math.max(0, Math.floor(num));
+}
+
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizeEmail(email));
 }
@@ -844,6 +851,7 @@ app.post('/api/orders', (req, res) => {
           name: sanitizeText(a.name),
           category: sanitizeText(a.category || 'caixas'),
           price: Number(a.price) || 0,
+          quantity: Math.max(1, Math.floor(Number(a.quantity) || 1)),
           sheetItemName: a.sheetItemName ? sanitizeText(a.sheetItemName) : ''
         }))
       : (packaging ? [{
@@ -851,10 +859,37 @@ app.post('/api/orders', (req, res) => {
           name: sanitizeText(packaging.name),
           category: sanitizeText(packaging.category || 'caixas'),
           price: Number(packaging.price) || 0,
+          quantity: Math.max(1, Math.floor(Number(packaging.quantity) || 1)),
           sheetItemName: packaging.sheetItemName ? sanitizeText(packaging.sheetItemName) : ''
         }] : []);
 
-    const packagingFee = normalizedAddons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+    // Validate stock for addons that have controlled stockQuantity
+    const dbAddons = Array.isArray(db.settings?.addons) ? db.settings.addons : [];
+    for (const addonItem of normalizedAddons) {
+      const dbAddon = dbAddons.find(a => a.id === addonItem.id);
+      if (dbAddon && typeof dbAddon.stockQuantity === 'number') {
+        if (dbAddon.stockQuantity < addonItem.quantity) {
+          return res.status(400).json({
+            error: dbAddon.stockQuantity <= 0
+              ? `O item "${dbAddon.name}" acabou de esgotar. Remova-o ou escolha outra opção.`
+              : `Estoque insuficiente para "${dbAddon.name}" (disponível: ${dbAddon.stockQuantity} un.). Ajuste a quantidade e tente novamente.`
+          });
+        }
+      }
+    }
+
+    // Deduct stockQuantity on controlled addons
+    for (const addonItem of normalizedAddons) {
+      const dbAddon = dbAddons.find(a => a.id === addonItem.id);
+      if (dbAddon && typeof dbAddon.stockQuantity === 'number') {
+        dbAddon.stockQuantity = Math.max(0, dbAddon.stockQuantity - addonItem.quantity);
+      }
+    }
+
+    const packagingFee = normalizedAddons.reduce(
+      (sum, a) => sum + (Number(a.price) || 0) * (Number(a.quantity) || 1),
+      0
+    );
     const grandTotal = (Number(subtotal) || 0) + (Number(shippingFee) || 0) + packagingFee;
     const nowIso = new Date().toISOString();
     const consentBool = Boolean(marketingConsent) && isValidEmail(normalizedEmail);
@@ -875,7 +910,7 @@ app.post('/api/orders', (req, res) => {
       selectedAddons: normalizedAddons,
       packaging: normalizedAddons.length > 0 ? {
         id: normalizedAddons.map(a => a.id).join(','),
-        name: normalizedAddons.map(a => a.name).join(' + '),
+        name: normalizedAddons.map(a => (a.quantity > 1 ? `${a.quantity}x ${a.name}` : a.name)).join(' + '),
         price: packagingFee,
         sheetItemName: normalizedAddons[0]?.sheetItemName || ''
       } : null,
@@ -934,10 +969,13 @@ app.post('/api/orders', (req, res) => {
       { item: 'Plástico Laminador', quantity: totalUnits }
     ];
 
-    // Se o cliente escolheu embalagens/itens adicionais (Caixa, Saca, Enfeite), dá baixa de 1 unidade para cada item vinculado
+    // Se o cliente escolheu embalagens/itens adicionais (Caixa, Saca, Enfeite), dá baixa da quantidade escolhida na planilha
     for (const addonItem of normalizedAddons) {
       if (addonItem.sheetItemName) {
-        itemsToDeduct.push({ item: addonItem.sheetItemName, quantity: 1 });
+        itemsToDeduct.push({
+          item: addonItem.sheetItemName,
+          quantity: Math.max(1, Number(addonItem.quantity) || 1)
+        });
       }
     }
 
@@ -1814,7 +1852,9 @@ app.post('/api/admin/stock/deduct', authAdmin, async (req, res) => {
 // 19. Addons: Get Active Addons (Public)
 app.get('/api/addons', (req, res) => {
   const db = getDb();
-  const addons = (db.settings?.addons || []).filter(a => a.active !== false);
+  const addons = (db.settings?.addons || []).filter(
+    a => a.active !== false && (typeof a.stockQuantity !== 'number' || a.stockQuantity > 0)
+  );
   res.json(addons);
 });
 
@@ -1828,7 +1868,7 @@ app.get('/api/admin/addons', authAdmin, (req, res) => {
 app.post('/api/admin/addons', authAdmin, upload.single('image'), async (req, res) => {
   try {
     const db = getDb();
-    const { name, price, category, sheetItemName, description, imageUrl: directImageUrl, imageDataUrl } = req.body;
+    const { name, price, category, sheetItemName, description, stockQuantity, imageUrl: directImageUrl, imageDataUrl } = req.body;
 
     if (!name || price === undefined) {
       return res.status(400).json({ error: 'Informe o nome e o preço do produto adicional.' });
@@ -1857,6 +1897,7 @@ app.post('/api/admin/addons', authAdmin, upload.single('image'), async (req, res
       imageUrl,
       sheetItemName: sheetItemName ? sanitizeText(sheetItemName) : '',
       description: description ? sanitizeText(description) : '',
+      stockQuantity: parseStockQuantity(stockQuantity),
       active: true,
       createdAt: new Date().toISOString()
     };
@@ -1898,6 +1939,7 @@ app.patch('/api/admin/addons/:id', authAdmin, upload.single('image'), async (req
   }
   if (req.body.sheetItemName !== undefined) addon.sheetItemName = sanitizeText(req.body.sheetItemName);
   if (req.body.description !== undefined) addon.description = sanitizeText(req.body.description);
+  if (req.body.stockQuantity !== undefined) addon.stockQuantity = parseStockQuantity(req.body.stockQuantity);
 
   if (req.body.imageDataUrl) {
     const clean = sanitizeImageUrl(req.body.imageDataUrl);
@@ -1913,6 +1955,49 @@ app.patch('/api/admin/addons/:id', authAdmin, upload.single('image'), async (req
 
   await saveDbAndSync(db);
   res.json({ success: true, addon, message: 'Produto adicional atualizado com sucesso!' });
+});
+
+// 22a. Addons: Admin Quick Manual Stock Adjust (-1 / +1 / Set) & Optional Sheet Deduction
+app.post('/api/admin/addons/:id/stock', authAdmin, async (req, res) => {
+  const db = getDb();
+  const addon = (db.settings?.addons || []).find(a => a.id === req.params.id);
+  if (!addon) {
+    return res.status(404).json({ error: 'Item não encontrado.' });
+  }
+
+  const delta = req.body?.delta !== undefined ? Math.trunc(Number(req.body.delta)) : null;
+  const setQuantity = req.body?.setQuantity !== undefined ? parseStockQuantity(req.body.setQuantity) : undefined;
+  const deductFromSheet = Boolean(req.body?.deductFromSheet);
+
+  if (setQuantity !== undefined) {
+    addon.stockQuantity = setQuantity;
+  } else if (delta !== null && Number.isFinite(delta)) {
+    const current = typeof addon.stockQuantity === 'number' ? addon.stockQuantity : 0;
+    addon.stockQuantity = Math.max(0, current + delta);
+  } else {
+    return res.status(400).json({ error: 'Informe delta ou setQuantity.' });
+  }
+
+  let sheetDeducted = false;
+  if (deductFromSheet && delta !== null && delta < 0 && addon.sheetItemName) {
+    const webhookUrl = db.settings?.stockWebhookUrl || defaultDb.settings.stockWebhookUrl;
+    if (webhookUrl) {
+      try {
+        const resp = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item: addon.sheetItemName, quantity: Math.abs(delta) }),
+          redirect: 'follow'
+        });
+        if (resp.ok) sheetDeducted = true;
+      } catch (e) {
+        console.warn(`[Addon Stock Manual] Erro ao dar baixa em ${addon.sheetItemName}:`, e.message);
+      }
+    }
+  }
+
+  await saveDbAndSync(db);
+  res.json({ success: true, addon, sheetDeducted });
 });
 
 // 22b. Addons: Admin Sync / Restore Addons from Admin Backup

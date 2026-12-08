@@ -59,36 +59,61 @@ export default function CartCheckout({
   const [selectedMethodId, setSelectedMethodId] = useState(shippingMethods[0]?.id || 'ctt-verde');
 
   // Addons / Embalagens Especiais & Decorações
+  const filterAvailableAddons = (list) =>
+    (Array.isArray(list) ? list : []).filter(
+      (a) => a.active !== false && (typeof a.stockQuantity !== 'number' || a.stockQuantity > 0)
+    );
+
   const [addons, setAddons] = useState(() => {
-    if (Array.isArray(settings?.addons) && settings.addons.length > 0) return settings.addons;
+    if (Array.isArray(settings?.addons) && settings.addons.length > 0) {
+      return filterAvailableAddons(settings.addons);
+    }
     try {
       const cached = localStorage.getItem('km_public_addons_cache');
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return filterAvailableAddons(parsed);
       }
     } catch {}
     return [];
   });
-  const [selectedAddonIds, setSelectedAddonIds] = useState([]);
+  const [selectedAddonQtys, setSelectedAddonQtys] = useState({});
   const [zoomedAddon, setZoomedAddon] = useState(null);
 
-  const toggleAddon = (id) => {
-    setSelectedAddonIds((prev) =>
-      prev.includes(id) ? prev.filter((itemId) => itemId !== id) : [...prev, id]
-    );
+  const setAddonQty = (addon, nextQty) => {
+    const maxStock = typeof addon.stockQuantity === 'number' ? addon.stockQuantity : 999;
+    const clamped = Math.max(0, Math.min(maxStock, Math.floor(Number(nextQty) || 0)));
+    setSelectedAddonQtys((prev) => {
+      const updated = { ...prev };
+      if (clamped <= 0) {
+        delete updated[addon.id];
+      } else {
+        updated[addon.id] = clamped;
+      }
+      return updated;
+    });
   };
 
-  useEffect(() => {
+  const toggleAddon = (addon) => {
+    const currentQty = selectedAddonQtys[addon.id] || 0;
+    setAddonQty(addon, currentQty > 0 ? 0 : 1);
+  };
+
+  const refreshAvailableAddons = () => {
     fetch(apiUrl('/api/addons'))
       .then((r) => r.json())
       .then((data) => {
         if (Array.isArray(data)) {
-          setAddons(data);
-          try { localStorage.setItem('km_public_addons_cache', JSON.stringify(data)); } catch {}
+          const clean = filterAvailableAddons(data);
+          setAddons(clean);
+          try { localStorage.setItem('km_public_addons_cache', JSON.stringify(clean)); } catch {}
         }
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshAvailableAddons();
   }, []);
 
   // Order submission state
@@ -165,8 +190,13 @@ export default function CartCheckout({
 
   const selectedShipping = shippingMethods.find((m) => m.id === selectedMethodId) || shippingMethods[0];
   const shippingFee = selectedShipping ? selectedShipping.fee : 2.70;
-  const selectedAddonsList = addons.filter((a) => selectedAddonIds.includes(a.id));
-  const addonFee = selectedAddonsList.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+  const selectedAddonsList = addons
+    .filter((a) => (selectedAddonQtys[a.id] || 0) > 0)
+    .map((a) => ({ ...a, quantity: selectedAddonQtys[a.id] }));
+  const addonFee = selectedAddonsList.reduce(
+    (sum, a) => sum + (Number(a.price) || 0) * (Number(a.quantity) || 1),
+    0
+  );
   const grandTotal = subtotal + shippingFee + addonFee;
 
   // Submit Order and Launch WhatsApp with Welcome Message & #BOT-XXXX
@@ -208,12 +238,13 @@ export default function CartCheckout({
           name: a.name,
           category: normalizeAddonCategory(a.category),
           price: Number(a.price) || 0,
+          quantity: a.quantity || 1,
           sheetItemName: a.sheetItemName || a.name
         })),
         packaging: selectedAddonsList.length > 0
           ? {
               id: selectedAddonsList.map((a) => a.id).join(','),
-              name: selectedAddonsList.map((a) => a.name).join(' + '),
+              name: selectedAddonsList.map((a) => (a.quantity > 1 ? `${a.quantity}x ${a.name}` : a.name)).join(' + '),
               price: addonFee,
               sheetItemName: selectedAddonsList[0]?.sheetItemName || selectedAddonsList[0]?.name
             }
@@ -248,7 +279,9 @@ export default function CartCheckout({
       });
 
       if (!res.ok) {
-        throw new Error('Falha ao registar encomenda no servidor.');
+        const errData = await res.json().catch(() => ({}));
+        refreshAvailableAddons();
+        throw new Error(errData.error || 'Falha ao registar encomenda no servidor.');
       }
 
       const data = await res.json();
@@ -256,6 +289,7 @@ export default function CartCheckout({
       setCompletedOrder(order);
       saveOrderCode(order.code);
       clearDraftPhotos();
+      refreshAvailableAddons();
 
       // Trigger celebratory confetti effect
       confetti({
@@ -271,7 +305,7 @@ export default function CartCheckout({
         : 'A combinar no WhatsApp';
 
       const packagingInfo = selectedAddonsList.length > 0
-        ? `🎁 *Itens Adicionais Escolhidos:* ${selectedAddonsList.map((a) => `${a.name} (+${Number(a.price).toFixed(2).replace('.', ',')} €)`).join(', ')}\n`
+        ? `🎁 *Itens Adicionais Escolhidos:* ${selectedAddonsList.map((a) => `${a.quantity > 1 ? `${a.quantity}x ` : ''}${a.name} (+${(Number(a.price) * (a.quantity || 1)).toFixed(2).replace('.', ',')} €)`).join(', ')}\n`
         : `🎁 *Embalagem:* Caixa Cor de Rosa Padrão (Grátis)\n`;
 
       const msg = `Olá KM Personalizados! ✨\n` +
@@ -521,11 +555,14 @@ export default function CartCheckout({
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {catItems.map((addon) => {
-                              const isSelected = selectedAddonIds.includes(addon.id);
+                              const qty = selectedAddonQtys[addon.id] || 0;
+                              const isSelected = qty > 0;
+                              const hasStockLimit = typeof addon.stockQuantity === 'number';
+                              const maxStock = hasStockLimit ? addon.stockQuantity : 999;
                               return (
                                 <div
                                   key={addon.id}
-                                  onClick={() => toggleAddon(addon.id)}
+                                  onClick={() => toggleAddon(addon)}
                                   className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex items-start gap-3 ${
                                     isSelected
                                       ? 'border-brand bg-brand-cream/60 ring-2 ring-brand/15'
@@ -538,7 +575,7 @@ export default function CartCheckout({
                                     onChange={() => {}}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      toggleAddon(addon.id);
+                                      toggleAddon(addon);
                                     }}
                                     className="accent-brand mt-1 w-3.5 h-3.5 shrink-0 cursor-pointer"
                                   />
@@ -562,17 +599,72 @@ export default function CartCheckout({
                                       </span>
                                     </button>
                                   )}
-                                  <div className="flex-1 min-w-0">
+                                  <div className="flex-1 min-w-0 space-y-1">
                                     <div className="flex items-center justify-between gap-1">
                                       <span className="font-bold text-brand-dark truncate">{addon.name}</span>
                                       <span className="text-brand font-bold text-xs whitespace-nowrap">
                                         +{Number(addon.price).toFixed(2).replace('.', ',')} €
                                       </span>
                                     </div>
+
+                                    {hasStockLimit && (
+                                      <div className="flex items-center gap-1.5">
+                                        {addon.stockQuantity > 10 ? (
+                                          <span className="inline-block px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                            Em estoque
+                                          </span>
+                                        ) : addon.stockQuantity === 1 ? (
+                                          <span className="inline-block px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                            Última unidade!
+                                          </span>
+                                        ) : (
+                                          <span className="inline-block px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                            Disponível: {addon.stockQuantity} un.
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+
                                     {addon.description && (
-                                      <p className="text-[10.5px] text-atelier-500 line-clamp-2 mt-0.5 leading-snug">
+                                      <p className="text-[10.5px] text-atelier-500 line-clamp-2 leading-snug">
                                         {addon.description}
                                       </p>
+                                    )}
+
+                                    {isSelected && (
+                                      <div
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="flex items-center justify-between gap-2 pt-1.5"
+                                      >
+                                        <div className="inline-flex items-center rounded-lg border border-atelier-300 bg-white overflow-hidden">
+                                          <button
+                                            type="button"
+                                            onClick={() => setAddonQty(addon, qty - 1)}
+                                            className="px-2 py-0.5 text-xs font-extrabold text-brand-dark hover:bg-atelier-100 cursor-pointer"
+                                            title="Diminuir quantidade"
+                                          >
+                                            −
+                                          </button>
+                                          <span className="px-2.5 py-0.5 text-[11px] font-extrabold text-brand-dark border-x border-atelier-200 min-w-[26px] text-center">
+                                            {qty}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            disabled={qty >= maxStock}
+                                            onClick={() => setAddonQty(addon, qty + 1)}
+                                            className="px-2 py-0.5 text-xs font-extrabold text-brand-dark hover:bg-atelier-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                                            title={qty >= maxStock ? 'Limite de estoque atingido' : 'Aumentar quantidade'}
+                                          >
+                                            +
+                                          </button>
+                                        </div>
+
+                                        {qty > 1 && (
+                                          <span className="text-[10.5px] font-bold text-brand">
+                                            = {(Number(addon.price) * qty).toFixed(2).replace('.', ',')} €
+                                          </span>
+                                        )}
+                                      </div>
                                     )}
                                   </div>
                                 </div>
@@ -767,8 +859,8 @@ export default function CartCheckout({
                 </div>
                 {selectedAddonsList.length > 0 && selectedAddonsList.map((a) => (
                   <div key={a.id} className="flex justify-between text-brand font-medium">
-                    <span>Extra ({a.name}):</span>
-                    <span className="font-semibold">+{Number(a.price).toFixed(2).replace('.', ',')} €</span>
+                    <span>Extra ({a.quantity > 1 ? `${a.quantity}× ` : ''}{a.name}):</span>
+                    <span className="font-semibold">+{(Number(a.price) * (a.quantity || 1)).toFixed(2).replace('.', ',')} €</span>
                   </div>
                 ))}
                 <div className="flex justify-between">
