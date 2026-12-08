@@ -298,38 +298,52 @@ export default function CartCheckout({
         origin: { y: 0.6 }
       });
 
-      // Prepare official WhatsApp message with Welcome greeting and Order Code
-      const waNumber = (settings?.whatsapp || '351965639401').replace(/\D/g, '');
-      const fullAddressStr = street
-        ? `${street}, ${number || 'S/N'}${complement ? ` (${complement})` : ''} - ${postalCode || ''} ${concelho || ''}`
-        : 'A combinar no WhatsApp';
-
-      const packagingInfo = selectedAddonsList.length > 0
-        ? `🎁 *Itens Adicionais Escolhidos:* ${selectedAddonsList.map((a) => `${a.quantity > 1 ? `${a.quantity}x ` : ''}${a.name} (+${(Number(a.price) * (a.quantity || 1)).toFixed(2).replace('.', ',')} €)`).join(', ')}\n`
-        : `🎁 *Embalagem:* Caixa Cor de Rosa Padrão (Grátis)\n`;
-
-      const msg = `Olá KM Personalizados! ✨\n` +
-        `Acabei de montar o meu pedido no vosso site!\n\n` +
-        `📦 *NÚMERO DO PEDIDO:* ${order.code}\n` +
-        `👤 *Nome:* ${order.customerName}\n` +
-        `📱 *Contacto:* ${order.customerPhone}\n` +
-        `🖼️ *Quantidade:* ${order.quantity} Bótons Ímãs Quadrados (${order.kitName})\n` +
-        `💰 *Subtotal:* ${order.subtotal.toFixed(2).replace('.', ',')} €\n` +
-        packagingInfo +
-        `🚚 *Envio:* ${order.shippingType} (${order.shippingFee.toFixed(2).replace('.', ',')} €)\n` +
-        `💵 *TOTAL A PAGAR:* ${order.total.toFixed(2).replace('.', ',')} €\n\n` +
-        `📍 *Morada de Entrega:* ${fullAddressStr}\n\n` +
-        `As minhas fotografias já ficaram salvas no site (https://kmpersonalisados.art) com o código ${order.code}! Gostaria de receber os dados para pagamento (MB WAY, Transferência Bancária ou Pix). Muito obrigado! 💖`;
-
-      const encodedMsg = encodeURIComponent(msg);
-      const waUrl = `https://wa.me/${waNumber}?text=${encodedMsg}`;
-
+      // Prepare official WhatsApp message with full order & add-ons details
+      const waUrl = buildOrderWhatsAppUrl(order);
       window.open(waUrl, '_blank');
     } catch (err) {
       alert(`Erro ao finalizar encomenda: ${err.message}`);
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const buildOrderWhatsAppUrl = (order) => {
+    const waNumber = (settings?.whatsapp || '351965639401').replace(/\D/g, '');
+    const addr = order?.address;
+    const fullAddressStr = addr && addr.street
+      ? `${addr.street}, ${addr.number || 'S/N'}${addr.complement ? ` (${addr.complement})` : ''} - ${addr.postalCode || ''} ${addr.concelho || ''}${addr.district ? ` (${addr.district})` : ''}`
+      : 'A combinar no WhatsApp';
+
+    const orderAddons = Array.isArray(order?.selectedAddons) ? order.selectedAddons : [];
+    let packagingInfo = `🎁 *Embalagem:* Caixa Cor de Rosa Padrão (Grátis)\n`;
+    if (orderAddons.length > 0) {
+      const lines = orderAddons.map((a) => {
+        const qty = Math.max(1, Number(a.quantity) || 1);
+        const linePrice = (Number(a.price) || 0) * qty;
+        return `  • ${qty}x ${a.name} (+${linePrice.toFixed(2).replace('.', ',')} €)`;
+      });
+      packagingInfo = `🎁 *Itens Adicionais Escolhidos:*\n${lines.join('\n')}\n`;
+    } else if (order?.packaging?.name) {
+      packagingInfo = `🎁 *Embalagem / Extras:* ${order.packaging.name} (+${Number(order.packaging.price || 0).toFixed(2).replace('.', ',')} €)\n`;
+    }
+
+    const msg =
+      `Olá KM Personalizados! ✨\n` +
+      `Acabei de montar o meu pedido no vosso site!\n\n` +
+      `📦 *NÚMERO DO PEDIDO:* ${order.code}\n` +
+      `👤 *Nome:* ${order.customerName}\n` +
+      `📱 *Contacto:* ${order.customerPhone}\n` +
+      (order.customerEmail ? `📧 *E-mail:* ${order.customerEmail}\n` : '') +
+      `🖼️ *Quantidade:* ${order.quantity} Bótons Ímãs Quadrados (${order.kitName})\n` +
+      `💰 *Subtotal:* ${Number(order.subtotal || 0).toFixed(2).replace('.', ',')} €\n` +
+      packagingInfo +
+      `🚚 *Envio:* ${order.shippingType} (${Number(order.shippingFee || 0).toFixed(2).replace('.', ',')} €)\n` +
+      `💵 *TOTAL A PAGAR:* ${Number(order.total || 0).toFixed(2).replace('.', ',')} €\n\n` +
+      `📍 *Morada de Entrega:* ${fullAddressStr}\n\n` +
+      `As minhas fotografias já ficaram salvas no site (https://kmpersonalisados.art) com o código ${order.code}! Gostaria de receber os dados para pagamento (MB WAY, Transferência Bancária ou Pix). Muito obrigado! 💖`;
+
+    return `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`;
   };
 
   const copyCode = () => {
@@ -418,7 +432,21 @@ export default function CartCheckout({
                   <span>Subtotal:</span>
                   <span className="font-semibold">{completedOrder.subtotal.toFixed(2).replace('.', ',')} €</span>
                 </div>
-                {completedOrder.packaging && (
+                {Array.isArray(completedOrder.selectedAddons) && completedOrder.selectedAddons.length > 0 ? (
+                  <div className="space-y-1 pt-1 border-t border-atelier-200/70">
+                    <span className="text-[11px] font-bold text-brand block">Embalagens & Extras Escolhidos:</span>
+                    {completedOrder.selectedAddons.map((a, idx) => {
+                      const qty = Math.max(1, Number(a.quantity) || 1);
+                      const linePrice = (Number(a.price) || 0) * qty;
+                      return (
+                        <div key={a.id || idx} className="flex justify-between gap-2 text-brand font-medium">
+                          <span>• {qty}× {a.name}</span>
+                          <span className="font-semibold whitespace-nowrap">+{linePrice.toFixed(2).replace('.', ',')} €</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : completedOrder.packaging && (
                   <div className="flex justify-between text-brand font-medium">
                     <span>Embalagem:</span>
                     <span className="font-semibold">{completedOrder.packaging.name} (+{Number(completedOrder.packaging.price).toFixed(2).replace('.', ',')} €)</span>
@@ -439,9 +467,7 @@ export default function CartCheckout({
               {/* WhatsApp Launch Button */}
               <div className="space-y-3 max-w-md mx-auto">
                 <a
-                  href={`https://wa.me/${(settings?.whatsapp || '351965639401').replace(/\D/g, '')}?text=${encodeURIComponent(
-                    `Olá KM Personalizados! O meu pedido é o ${completedOrder.code}. As minhas fotos já foram salvas no site. Gostaria de acertar o pagamento!`
-                  )}`}
+                  href={buildOrderWhatsAppUrl(completedOrder)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-tactile flex items-center justify-center gap-2.5 transition-all cursor-pointer"

@@ -999,10 +999,20 @@ app.post('/api/orders', (req, res) => {
       const siteUrl = getPublicSiteUrl(db);
       const storeName = db.settings?.storeName || 'KM Personalizados';
       const subject = `Encomenda ${newOrder.code} registada - ${storeName}`;
+      const addonsTextLines = normalizedAddons.length > 0
+        ? `Itens Adicionais:\n${normalizedAddons.map(a => `  - ${a.quantity}x ${a.name} (+${((Number(a.price) || 0) * a.quantity).toFixed(2).replace('.', ',')} €)`).join('\n')}\n`
+        : '';
+      const addonsHtmlBlock = normalizedAddons.length > 0
+        ? `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2c5ce; font-size:12px; color:#5c2d3b;">
+             <strong>Embalagens & Extras:</strong><br/>
+             ${normalizedAddons.map(a => `• <strong>${a.quantity}×</strong> ${sanitizeText(a.name)} (+${((Number(a.price) || 0) * a.quantity).toFixed(2).replace('.', ',')} €)`).join('<br/>')}
+           </div>`
+        : '';
       const textBody =
         `Olá ${newOrder.customerName}!\n\n` +
         `A sua encomenda ${newOrder.code} foi registada com sucesso na ${storeName}.\n` +
         `Resumo: ${newOrder.quantity} un. (${newOrder.kitName})\n` +
+        addonsTextLines +
         `Total: ${newOrder.total.toFixed(2).replace('.', ',')} €\n` +
         `Envio: ${newOrder.shippingType}\n\n` +
         `Pode acompanhar o estado da encomenda em ${siteUrl} usando o código ${newOrder.code} ou o seu e-mail e telemóvel.`;
@@ -1013,6 +1023,7 @@ app.post('/api/orders', (req, res) => {
           <div style="font-size:12px; color:#5a4a48; margin-top:6px;">
             Total: <strong>${newOrder.total.toFixed(2).replace('.', ',')} €</strong> • ${sanitizeText(newOrder.shippingType)}
           </div>
+          ${addonsHtmlBlock}
         </div>
       `;
       const htmlBody = buildEmailHtml({

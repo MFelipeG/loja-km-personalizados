@@ -1446,10 +1446,46 @@ export default function AdminPanel({ isOpen, onClose, onSettingsUpdated }) {
 
                         {/* Order Details & Actions */}
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                          <div className="text-xs text-atelier-600 space-y-1">
+                          <div className="text-xs text-atelier-600 space-y-1.5">
                             <p>
                               <strong>Itens:</strong> {ord.quantity} unidades • {ord.kitName}
                             </p>
+                            {Array.isArray(ord.selectedAddons) && ord.selectedAddons.length > 0 ? (
+                              <div className="p-2.5 rounded-xl bg-rose-50/80 border border-rose-200/80 text-brand-dark space-y-1">
+                                <div className="flex items-center gap-1.5 font-bold text-[11px] text-brand">
+                                  <Gift className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    Embalagens & Itens Adicionais (+{Number(ord.packagingFee || ord.packaging?.price || 0).toFixed(2).replace('.', ',')} €):
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {ord.selectedAddons.map((addon, aIdx) => {
+                                    const qty = Math.max(1, Number(addon.quantity) || 1);
+                                    const lineTotal = (Number(addon.price) || 0) * qty;
+                                    return (
+                                      <span
+                                        key={addon.id || aIdx}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-rose-200 text-[11px] font-semibold text-brand-dark"
+                                      >
+                                        <span className="font-extrabold text-brand">{qty}×</span>
+                                        <span>{addon.name}</span>
+                                        <span className="text-atelier-500 text-[10px]">
+                                          (+{lineTotal.toFixed(2).replace('.', ',')} €)
+                                        </span>
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ) : ord.packaging?.name ? (
+                              <p className="text-brand font-semibold">
+                                <strong>Embalagem / Extras:</strong> {ord.packaging.name} (+{Number(ord.packaging.price || 0).toFixed(2).replace('.', ',')} €)
+                              </p>
+                            ) : (
+                              <p className="text-[11px] text-atelier-500">
+                                <strong>Embalagem:</strong> Caixa Cor de Rosa Padrão (Grátis)
+                              </p>
+                            )}
                             <p className="break-words">
                               <strong>Morada:</strong> {ord.address ? `${ord.address.street}, ${ord.address.number || 'S/N'}${ord.address.complement ? ` (${ord.address.complement})` : ''} - ${ord.address.postalCode || ''} ${ord.address.concelho || ''}` : 'A combinar'}
                             </p>
