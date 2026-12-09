@@ -529,7 +529,7 @@ export default function CartCheckout({
                   {selectedAddonsList.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setSelectedAddonIds([])}
+                      onClick={() => setSelectedAddonQtys({})}
                       className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
                     >
                       Limpar extras ({selectedAddonsList.length})
@@ -945,82 +945,136 @@ export default function CartCheckout({
       </div>
 
       {/* Modal de Foto Ampliada para Itens Adicionais */}
-      {zoomedAddon && (
-        <div
-          onClick={() => setZoomedAddon(null)}
-          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-        >
+      {zoomedAddon && (() => {
+        const zoomedQty = selectedAddonQtys[zoomedAddon.id] || 0;
+        const zoomedSelected = zoomedQty > 0;
+        const zoomedHasStock = typeof zoomedAddon.stockQuantity === 'number';
+        const zoomedMaxStock = zoomedHasStock ? zoomedAddon.stockQuantity : 999;
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md bg-white rounded-3xl overflow-hidden shadow-2xl border border-atelier-200"
+            onClick={() => setZoomedAddon(null)}
+            className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
           >
-            <button
-              type="button"
-              onClick={() => setZoomedAddon(null)}
-              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer transition-colors"
-              title="Fechar"
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-atelier-200"
             >
-              <X className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setZoomedAddon(null)}
+                className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center cursor-pointer transition-colors"
+                title="Fechar"
+              >
+                <X className="w-4 h-4" />
+              </button>
 
-            <div className="bg-atelier-100 max-h-[60vh] overflow-hidden flex items-center justify-center">
-              <img
-                src={resolveAssetUrl(zoomedAddon.imageUrl)}
-                alt={zoomedAddon.name}
-                className="w-full h-full max-h-[60vh] object-contain"
-              />
-            </div>
-
-            <div className="p-5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                    {getAddonCategoryLabel(zoomedAddon.category)}
-                  </span>
-                  <h4 className="font-serif text-lg font-bold text-brand-dark mt-1">
-                    {zoomedAddon.name}
-                  </h4>
-                </div>
-                <span className="text-base font-extrabold text-brand bg-brand-cream/80 px-3 py-1 rounded-xl shrink-0">
-                  +{Number(zoomedAddon.price).toFixed(2).replace('.', ',')} €
-                </span>
+              <div className="bg-atelier-100 max-h-[55vh] overflow-hidden flex items-center justify-center">
+                <img
+                  src={resolveAssetUrl(zoomedAddon.imageUrl)}
+                  alt={zoomedAddon.name}
+                  className="w-full h-full max-h-[55vh] object-contain"
+                />
               </div>
 
-              {zoomedAddon.description && (
-                <p className="text-xs text-atelier-600 leading-relaxed">
-                  {zoomedAddon.description}
-                </p>
-              )}
+              <div className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                        {getAddonCategoryLabel(zoomedAddon.category)}
+                      </span>
+                      {zoomedHasStock && (
+                        zoomedAddon.stockQuantity > 10 ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Em estoque
+                          </span>
+                        ) : zoomedAddon.stockQuantity === 1 ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            Última unidade!
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            Disponível: {zoomedAddon.stockQuantity} un.
+                          </span>
+                        )
+                      )}
+                    </div>
+                    <h4 className="font-serif text-lg font-bold text-brand-dark mt-1">
+                      {zoomedAddon.name}
+                    </h4>
+                  </div>
+                  <span className="text-base font-extrabold text-brand bg-brand-cream/80 px-3 py-1 rounded-xl shrink-0">
+                    +{Number(zoomedAddon.price).toFixed(2).replace('.', ',')} €
+                  </span>
+                </div>
 
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    toggleAddon(zoomedAddon.id);
-                    setZoomedAddon(null);
-                  }}
-                  className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    selectedAddonIds.includes(zoomedAddon.id)
-                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                      : 'bg-brand hover:bg-brand-dark text-white'
-                  }`}
-                >
-                  {selectedAddonIds.includes(zoomedAddon.id)
-                    ? 'Remover da Minha Caixa'
-                    : 'Adicionar à Minha Caixa'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setZoomedAddon(null)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-atelier-700 bg-atelier-100 hover:bg-atelier-200 cursor-pointer"
-                >
-                  Fechar
-                </button>
+                {zoomedAddon.description && (
+                  <p className="text-xs text-atelier-600 leading-relaxed">
+                    {zoomedAddon.description}
+                  </p>
+                )}
+
+                {zoomedSelected && (
+                  <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-atelier-50 border border-atelier-200 text-xs">
+                    <span className="font-semibold text-atelier-700">Quantidade:</span>
+                    <div className="flex items-center gap-2">
+                      <div className="inline-flex items-center rounded-lg border border-atelier-300 bg-white overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setAddonQty(zoomedAddon, zoomedQty - 1)}
+                          className="px-2.5 py-1 text-xs font-extrabold text-brand-dark hover:bg-atelier-100 cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <span className="px-3 py-1 text-xs font-extrabold text-brand-dark border-x border-atelier-200">
+                          {zoomedQty}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={zoomedQty >= zoomedMaxStock}
+                          onClick={() => setAddonQty(zoomedAddon, zoomedQty + 1)}
+                          className="px-2.5 py-1 text-xs font-extrabold text-brand-dark hover:bg-atelier-100 disabled:opacity-35 cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="font-bold text-brand">
+                        {(Number(zoomedAddon.price) * zoomedQty).toFixed(2).replace('.', ',')} €
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleAddon(zoomedAddon);
+                      setZoomedAddon(null);
+                    }}
+                    className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      zoomedSelected
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'bg-brand hover:bg-brand-dark text-white'
+                    }`}
+                  >
+                    {zoomedSelected
+                      ? 'Remover da Minha Caixa'
+                      : 'Adicionar à Minha Caixa'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoomedAddon(null)}
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-atelier-700 bg-atelier-100 hover:bg-atelier-200 cursor-pointer"
+                  >
+                    Fechar
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
