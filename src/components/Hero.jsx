@@ -62,17 +62,12 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
           
           {/* Left Column: Headlines & Call to Action */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-atelier-200/80 border border-atelier-300/60 text-xs sm:text-sm font-semibold text-brand-leather">
-              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Promoção de Inauguração: 5 Bótons por 25 € + 1 de Brinde!</span>
-            </div>
-
             <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-extrabold text-brand-dark tracking-tight leading-[1.15] break-words">
-              As suas memórias mais queridas em <span className="text-brand italic font-normal">bótons ímãs</span> para frigorífico.
+              As suas melhores fotos merecem <span className="text-brand italic font-normal">viver fora do telemóvel.</span>
             </h1>
 
             <p className="text-base sm:text-lg text-atelier-700 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Eternizamos os seus momentos em <strong>bótons ímãs quadrados (5 x 5 cm)</strong> com laminação brilhante e fixação reforçada para frigorífico em Portugal. A nossa tecnologia com fundo borrado preserva toda a área útil da foto, garantindo que nenhum detalhe seja cortado na prensa!
+              Transforme aquele abraço, viagem ou sorriso num <strong>ímã fotográfico (5 × 5 cm)</strong> cheio de brilho que vai fazer você sorrir todas as manhãs — no frigorífico, no escritório ou nas mãos de quem mais gosta. O nosso fundo desfocado inteligente abraça a sua foto sem cortar nenhum rosto.
             </p>
 
             {/* Trust Badges */}
@@ -80,19 +75,19 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
               <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 border border-atelier-200 shadow-xs">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                 <span className="text-xs font-semibold text-atelier-800">
-                  Fundo Borrado Inteligente (Sem faixas brancas)
+                  Nenhum rosto cortado (enquadramento suave)
                 </span>
               </div>
               <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 border border-atelier-200 shadow-xs">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                 <span className="text-xs font-semibold text-atelier-800">
-                  Super Ímã Forte (Não desliza)
+                  Ímã firme que fica no sítio (não escorrega)
                 </span>
               </div>
               <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 border border-atelier-200 shadow-xs">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                 <span className="text-xs font-semibold text-atelier-800">
-                  Envio CTT Rápido para Todo o País
+                  Envio rápido pelos CTT com todo o cuidado
                 </span>
               </div>
             </div>
@@ -103,7 +98,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
                 onClick={onScrollToStudio}
                 className="w-full sm:w-auto px-8 py-4 bg-brand text-atelier-50 font-semibold text-base rounded-2xl shadow-tactile hover:bg-brand-dark transition-all transform hover:-translate-y-1 active:translate-y-0 flex items-center justify-center gap-3 cursor-pointer group"
               >
-                <span>Personalizar Meus Bótons</span>
+                <span>Eternizar as minhas memórias</span>
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </button>
 
@@ -111,14 +106,14 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
                 href="#kits"
                 className="w-full sm:w-auto px-6 py-4 bg-white/90 hover:bg-white text-atelier-800 font-semibold text-base rounded-2xl border border-atelier-300 shadow-xs transition-all text-center"
               >
-                Ver Promoção de Inauguração
+                Ver kits e preços
               </a>
             </div>
 
             {/* Sub-note without phone number */}
             <p className="text-xs text-atelier-500 flex items-center justify-center lg:justify-start gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Sem necessidade de registo ou login. Fechamento seguro direto pelo WhatsApp.</span>
+              <span>Sem registo nem palavras-passe. Escolha as fotos em 2 minutos e combinamos tudo com carinho pelo WhatsApp.</span>
             </p>
           </div>
 
@@ -237,7 +232,7 @@ export default function Hero({ onScrollToStudio, settings, onOpenFridgeSimulator
               <div className="relative z-10 bg-white/85 backdrop-blur-md rounded-2xl p-3 border border-white/70 text-center shadow-xs">
                 <p className="text-xs font-semibold text-brand-dark flex items-center justify-center gap-1.5">
                   <Heart className="w-3.5 h-3.5 text-rose-500 fill-current" />
-                  <span>Película brilhante, cantos arredondados e acabamento tátil de luxo</span>
+                  <span>Brilho suave, cantos arredondados e aquele toque especial que dá vontade de pegar na mão</span>
                 </p>
               </div>
             </div>

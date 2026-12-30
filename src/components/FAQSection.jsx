@@ -12,21 +12,6 @@ export default function FAQSection({ settings, onOpenTerms }) {
 
   const faqs = [
     {
-      id: 'promo-inauguracao',
-      question: 'Como funciona a Promoção de Inauguração (5 Bótons por 25 € + 1 de Brinde)?',
-      badge: 'Oferta Especial',
-      answer: (
-        <div className="space-y-2">
-          <p>
-            Ao selecionar o nosso <strong>Kit de 5 Bótons por 25 €</strong>, recebe automaticamente o <strong>6º bóton inteiramente de brinde</strong>!
-          </p>
-          <p>
-            Com este desconto de inauguração, cada bóton ímã sai por apenas <strong>4,17 €</strong> (em vez de 5,50 € da unidade individual). Todos os bótons incluem impressão fotográfica de alta nitidez, laminação brilhante protetora e super ímã traseiro (limite de 1 combo promocional por cliente/pedido).
-          </p>
-        </div>
-      )
-    },
-    {
       id: 'fundo-borrado',
       question: 'Qual é o tamanho do bóton ímã e o que é o Fundo Borrado?',
       badge: 'Tamanho 5 x 5 cm',

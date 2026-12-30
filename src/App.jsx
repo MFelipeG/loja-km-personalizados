@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import Header from './components/Header';
 import Hero from './components/Hero';
+import HomeShowcase from './components/HomeShowcase';
 import KitsPricing from './components/KitsPricing';
 import MockupStudio from './components/MockupStudio';
 import DeadlinesShipping from './components/DeadlinesShipping';
@@ -76,11 +77,6 @@ export default function App() {
 
   // When user clicks a kit on the pricing cards
   const handleSelectKit = (kit) => {
-    if (kit.id === 'promo-inauguracao' && targetKit?.id === 'promo-inauguracao') {
-      alert('Aviso: A promoção Kit Inauguração (5 + 1 Grátis por 25 €) é limitada a 1 combo por cliente/pedido. Você já possui este combo promocional ativo!');
-      scrollToStudio();
-      return;
-    }
     setTargetKit(kit);
     scrollToStudio();
   };
@@ -105,6 +101,9 @@ export default function App() {
           settings={settings}
           onOpenFridgeSimulator={() => setIsFridgeSimulatorOpen(true)}
         />
+
+        {/* Where Your Memories Live (Home Showcase) */}
+        <HomeShowcase />
 
         {/* Kits & Pricing Table */}
         <KitsPricing
@@ -147,6 +146,7 @@ export default function App() {
         settings={settings}
         onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenTerms={() => setIsTermsOpen(true)}
+        onScrollToStudio={scrollToStudio}
       />
 
       {/* Cart & Checkout Modal */}

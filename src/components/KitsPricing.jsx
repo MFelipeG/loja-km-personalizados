@@ -44,18 +44,18 @@ export default function KitsPricing({ kits, onSelectKit }) {
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand/10 text-brand text-xs font-bold uppercase tracking-wider">
             <Gift className="w-3.5 h-3.5 text-rose-600" />
-            <span>Preços & Promoções Especiais</span>
+            <span>Kits & Valores</span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-brand-dark">
-            Kits & Preços de Bótons Ímãs
+            Escolha quantas memórias quer trazer para perto
           </h2>
           <p className="text-atelier-600 text-sm sm:text-base">
-            Produzidos com papel fotográfico premium, proteção brilhante e ímã de alta aderência. Escolha o seu kit ou personalize a sua quantidade exata!
+            Cada peça é montada à mão no nosso ateliê, com cores vivas e brilho que resiste aos anos. Comece com duas fotos especiais ou monte o seu mural completo.
           </p>
         </div>
 
-        {/* 4 Cards Grid: 1 col on mobile, 2 cols on tablet, 4 cols on desktop */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch max-w-7xl mx-auto">
+        {/* 3 Cards Grid: 1 col on mobile, 3 cols on desktop */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch max-w-6xl mx-auto">
           
           {/* Card 1: Pedido Mínimo (2 Bótons) */}
           <div className="relative flex flex-col justify-between rounded-3xl p-6 bg-white border border-atelier-200 shadow-sm hover:shadow-md transition-all">
@@ -69,7 +69,7 @@ export default function KitsPricing({ kits, onSelectKit }) {
                   2 Bótons Ímãs
                 </h3>
                 <p className="text-xs text-atelier-500 mt-1">
-                  5 x 5 cm com fundo borrado
+                  Os seus 2 momentos favoritos fora do telemóvel
                 </p>
               </div>
 
@@ -93,19 +93,19 @@ export default function KitsPricing({ kits, onSelectKit }) {
               <ul className="space-y-2.5 text-xs text-atelier-700 pb-6">
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>2 fotografias diferentes ou iguais</span>
+                  <span>2 memórias iguais ou diferentes</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Fundo borrado sem faixas brancas</span>
+                  <span>Sem cortar rostos nem detalhes</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Película brilhante anti-riscos</span>
+                  <span>Brilho duradouro feito à mão</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Envio via CTT para todo o país</span>
+                  <span>Envio rápido pelos CTT para todo o país</span>
                 </li>
               </ul>
             </div>
@@ -114,91 +114,24 @@ export default function KitsPricing({ kits, onSelectKit }) {
               onClick={() => onSelectKit({ id: 'minimo-2', name: 'Pedido Mínimo (2 Bótons)', units: 2, price: 11.00 })}
               className="w-full py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-atelier-100 hover:bg-atelier-200 text-brand-dark border border-atelier-300 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Escolher 2 Bótons (11 €)</span>
+              <span>Escolher os meus 2 momentos</span>
             </button>
           </div>
 
-          {/* Card 2: Promoção de Inauguração (5 + 1 DE BRINDE!) - DESTAQUE */}
+          {/* Card 2: Quantidade Livre com Preço Progressivo */}
           <div className="relative flex flex-col justify-between rounded-3xl p-6 bg-white border-2 border-brand shadow-tactile ring-4 ring-brand/10 md:-translate-y-2">
-            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-bold bg-brand text-atelier-50 shadow-md whitespace-nowrap flex items-center gap-1.5">
-              <Gift className="w-3.5 h-3.5 text-rose-300" />
-              <span>PROMOÇÃO: 5 + 1 BRINDE! 🎉</span>
+            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-xs font-bold bg-brand text-atelier-50 shadow-md whitespace-nowrap flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+              <span>Quantidade Livre</span>
             </div>
 
             <div>
               <div className="text-center pt-3 pb-4 border-b border-atelier-100">
                 <h3 className="font-serif text-xl sm:text-2xl font-bold text-brand-dark">
-                  Kit Inauguração
-                </h3>
-                <p className="text-xs text-brand font-semibold mt-1">
-                  Pague 5 e Leve 6 Bótons Ímãs!
-                </p>
-              </div>
-
-              {/* Price */}
-              <div className="py-6 text-center">
-                <span className="text-xs text-atelier-400 line-through block mb-1">
-                  De 33,00 € (6 x 5,50€)
-                </span>
-                <div className="flex items-baseline justify-center gap-1 text-brand-dark">
-                  <span className="text-4xl sm:text-5xl font-extrabold tracking-tight text-brand">
-                    25,00
-                  </span>
-                  <span className="text-2xl sm:text-3xl font-bold text-brand">€</span>
-                </div>
-                <div className="mt-2 space-y-1">
-                  <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-3 py-0.5 rounded-full inline-block">
-                    Apenas 4,17 € por unidade (Poupa 8 €!)
-                  </span>
-                </div>
-              </div>
-
-              {/* Features list with prominent 1-per-client notice */}
-              <ul className="space-y-2.5 text-xs text-atelier-700 pb-6">
-                <li className="flex items-center gap-2 font-bold text-brand-dark">
-                  <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Total de 6 fotos personalizadas</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>1 unidade grátis de oferta</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Qualidade fotográfica 300 DPI</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Embalagem reforçada de presente</span>
-                </li>
-                <li className="flex items-center gap-2 font-semibold text-amber-900 bg-amber-50/90 p-2 rounded-xl border border-amber-200">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span className="text-[11px] leading-tight">Limite de 1 combo promocional por cliente/pedido</span>
-                </li>
-              </ul>
-            </div>
-
-            <button
-              onClick={() => onSelectKit({ id: 'promo-inauguracao', name: 'Kit Inauguração (5 + 1 Grátis)', units: 6, price: 25.00 })}
-              className="w-full py-4 px-4 rounded-xl font-bold text-xs sm:text-sm bg-brand hover:bg-brand-dark text-atelier-50 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0"
-            >
-              <span>Aproveitar Promoção (6 por 25 €)</span>
-            </button>
-          </div>
-
-          {/* Card 3: Quantidade Livre com Preço Progressivo */}
-          <div className="relative flex flex-col justify-between rounded-3xl p-6 bg-white border border-atelier-200 shadow-sm hover:shadow-md transition-all">
-            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-xs font-bold bg-atelier-200 text-atelier-800 shadow-xs whitespace-nowrap">
-              Quantidade Livre
-            </div>
-
-            <div>
-              <div className="text-center pt-3 pb-4 border-b border-atelier-100">
-                <h3 className="font-serif text-xl font-bold text-brand-dark">
-                  Personalize as Unidades
+                  À Sua Medida
                 </h3>
                 <p className="text-xs text-atelier-500 mt-1">
-                  Escolha exatamente quantos quiser
+                  Monte exatamente o número de lembranças que imagina
                 </p>
               </div>
 
@@ -230,10 +163,10 @@ export default function KitsPricing({ kits, onSelectKit }) {
                 {/* Price Display */}
                 <div>
                   <div className="flex items-baseline justify-center gap-1 text-brand-dark">
-                    <span className="text-3xl font-extrabold tracking-tight">
+                    <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-brand">
                       {currentCustomPrice.toFixed(2).replace('.', ',')}
                     </span>
-                    <span className="text-xl font-bold">€</span>
+                    <span className="text-xl sm:text-2xl font-bold text-brand">€</span>
                   </div>
                   <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full inline-block mt-1">
                     {currentUnitPrice.toFixed(2).replace('.', ',')} € por unidade
@@ -247,35 +180,35 @@ export default function KitsPricing({ kits, onSelectKit }) {
                 )}
               </div>
 
-              <ul className="space-y-2 text-xs text-atelier-700 pb-6">
+              <ul className="space-y-2.5 text-xs text-atelier-700 pb-6">
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Suba até {customUnits} fotos diferentes</span>
+                  <span>Envie até {customUnits} fotos diferentes</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Acabamento 5 x 5 cm com corte exato</span>
+                  <span>Acabamento 5 × 5 cm com brilho duradouro</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Desconto progressivo automático</span>
+                  <span>Desconto progressivo automático a partir de 25 un.</span>
                 </li>
               </ul>
             </div>
 
             <button
               onClick={() => onSelectKit({ id: 'personalizado', name: `${customUnits} Bótons Ímãs`, units: customUnits, price: currentCustomPrice })}
-              className="w-full py-3.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-brand-cream hover:bg-atelier-200 text-brand-dark border border-brand-light/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-4 px-3 rounded-xl font-bold text-xs sm:text-sm bg-brand hover:bg-brand-dark text-atelier-50 shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0"
             >
-              <span>Montar {customUnits} Bótons ({currentCustomPrice.toFixed(2).replace('.', ',')} €)</span>
+              <span>Eternizar {customUnits} memórias ({currentCustomPrice.toFixed(2).replace('.', ',')} €)</span>
             </button>
           </div>
 
-          {/* Card 4 (NOVO): Kit Eventos & Aniversários (mín. 25 un.) */}
+          {/* Card 3: Kit Eventos & Aniversários (mín. 25 un.) */}
           <div className="relative flex flex-col justify-between rounded-3xl p-6 bg-white border border-atelier-200 shadow-sm hover:shadow-md transition-all">
             <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300 shadow-xs whitespace-nowrap flex items-center gap-1">
               <PartyPopper className="w-3.5 h-3.5 text-amber-700" />
-              <span>FESTAS & LEMBRANCINHAS</span>
+              <span>FESTAS & LEMBRANÇAS</span>
             </div>
 
             <div>
@@ -284,7 +217,7 @@ export default function KitsPricing({ kits, onSelectKit }) {
                   Kit Eventos
                 </h3>
                 <p className="text-xs text-atelier-500 mt-1">
-                  Preços especiais por quantidade (mín. 25 un.)
+                  A lembrança que ninguém esquece nem deixa numa gaveta
                 </p>
               </div>
 
@@ -325,7 +258,7 @@ export default function KitsPricing({ kits, onSelectKit }) {
                     <span className="text-xl font-bold">€</span>
                   </div>
                   <span className="text-[11px] font-medium text-atelier-500">
-                    Total para {selectedEventTier.units} lembrancinhas
+                    Total para {selectedEventTier.units} lembranças
                   </span>
                 </div>
               </div>
@@ -334,15 +267,15 @@ export default function KitsPricing({ kits, onSelectKit }) {
               <ul className="space-y-2 text-xs text-atelier-700 pb-5">
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Ideal para aniversários, casamentos e empresas</span>
+                  <span>Casamentos, batizados, aniversários e empresas</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Artes iguais ou variadas à escolha</span>
+                  <span>A mesma foto especial ou várias à escolha</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Acabamento 5 x 5 cm com película brilhante</span>
+                  <span>Desconto automático quanto maior a festa</span>
                 </li>
               </ul>
             </div>
@@ -356,18 +289,10 @@ export default function KitsPricing({ kits, onSelectKit }) {
               })}
               className="w-full py-3.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-brand hover:bg-brand-dark text-atelier-50 shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Encomendar Kit Eventos ({selectedEventTier.units} un.)</span>
+              <span>Preparar lembranças do evento ({selectedEventTier.units} un.)</span>
             </button>
           </div>
 
-        </div>
-
-        {/* Banner Inferior Informativo */}
-        <div className="mt-12 p-4 sm:p-5 rounded-2xl bg-white/90 border border-atelier-200 text-center max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-3 text-xs sm:text-sm text-atelier-700 shadow-xs">
-          <Zap className="w-5 h-5 text-amber-600 shrink-0" />
-          <span>
-            <strong>Aviso Importante:</strong> Promoção Kit Inauguração (6 por 25 €) limitada a 1 combo por pedido. Para encomendas de eventos acima de 25 unidades, o desconto por quantidade é aplicado automaticamente.
-          </span>
         </div>
 
       </div>

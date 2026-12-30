@@ -1,11 +1,63 @@
 import React from 'react';
-import { Heart, ShieldCheck, Mail, FileText } from 'lucide-react';
-import { InstagramIcon, TikTokIcon, FacebookIcon } from './Icons';
+import { Heart, ShieldCheck, Mail, FileText, ArrowRight } from 'lucide-react';
+import { InstagramIcon, TikTokIcon, FacebookIcon, WhatsAppIcon } from './Icons';
 import PaymentBadges from './PaymentBadges';
 
-export default function Footer({ settings, onOpenAdmin, onOpenTerms }) {
+export default function Footer({ settings, onOpenAdmin, onOpenTerms, onScrollToStudio }) {
+  const waNumber = (settings?.whatsapp || '351965639401').replace(/\D/g, '');
+  const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(
+    'Olá KM Personalizados! Gostaria de encomendar os meus bótons ímãs de fotos.'
+  )}`;
+
   return (
-    <footer className="bg-atelier-900 text-atelier-200 pt-16 pb-12 border-t border-atelier-800 w-full max-w-full overflow-hidden">
+    <>
+      {/* Emotional Final CTA Section */}
+      <section className="py-14 md:py-20 bg-gradient-to-b from-brand-cream/70 to-atelier-100 border-t border-atelier-200/80 w-full max-w-full overflow-hidden">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-5">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-brand text-xs font-bold uppercase tracking-wider border border-atelier-200 shadow-2xs">
+            <Heart className="w-3.5 h-3.5 text-rose-500 fill-current" />
+            <span>Pronto para Eternizar?</span>
+          </span>
+
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-brand-dark leading-tight">
+            Não deixe as suas melhores memórias presas no telemóvel.
+          </h2>
+
+          <p className="text-sm sm:text-base text-atelier-700 max-w-2xl mx-auto leading-relaxed">
+            Escolha agora as fotos que mais fazem você sorrir e traga esse carinho para a sua casa — ou surpreenda alguém que ama.
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (onScrollToStudio) {
+                  onScrollToStudio();
+                } else {
+                  const el = document.getElementById('estudio');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }
+              }}
+              className="w-full sm:w-auto px-7 py-4 bg-brand hover:bg-brand-dark text-atelier-50 font-bold text-sm sm:text-base rounded-2xl shadow-tactile transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <span>Escolher as minhas fotos agora</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto px-6 py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base rounded-2xl shadow-xs transition-all flex items-center justify-center gap-2"
+            >
+              <WhatsAppIcon className="w-4 h-4" />
+              <span>Falar pelo WhatsApp (+351 965 639 401)</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <footer className="bg-atelier-900 text-atelier-200 pt-16 pb-12 border-t border-atelier-800 w-full max-w-full overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-atelier-800/80">
           
@@ -30,7 +82,7 @@ export default function Footer({ settings, onOpenAdmin, onOpenTerms }) {
             </div>
 
             <p className="text-xs text-atelier-400 max-w-sm leading-relaxed">
-              Transformamos as suas melhores fotografias em bótons ímãs quadrados (5 x 5 cm) com laminação brilhante e tecnologia de fundo borrado. Encomendas personalizadas com envio CTT para todo o país.
+              Tiramos as suas fotografias mais bonitas do telemóvel e transformamo-las em pequenos pedaços de saudade boa para a sua casa — feitos à mão com carinho e enviados pelos CTT.
             </p>
 
             {/* Email Contact (Phone removed from public display as requested) */}
@@ -96,7 +148,7 @@ export default function Footer({ settings, onOpenAdmin, onOpenTerms }) {
               </li>
               <li>
                 <a href="#kits" className="hover:text-brand-light transition-colors">
-                  Promoção de Inauguração (5+1)
+                  Kits & Preços
                 </a>
               </li>
               <li>
@@ -217,5 +269,6 @@ export default function Footer({ settings, onOpenAdmin, onOpenTerms }) {
 
       </div>
     </footer>
+    </>
   );
 }

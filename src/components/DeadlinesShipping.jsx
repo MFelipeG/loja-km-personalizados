@@ -17,10 +17,10 @@ export default function DeadlinesShipping({ settings }) {
             <span>Prazos & Envios em Portugal 🇵🇹</span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl font-bold text-brand-dark">
-            Envios CTT Rápidos & Cuidados do Produto
+            Cuidamos das suas memórias até chegarem às suas mãos
           </h2>
           <p className="text-atelier-600 text-sm sm:text-base">
-            Cada bóton é cuidadosamente impresso em alta resolução e montado à mão na nossa prensa no ateliê.
+            Cada ímã é impresso com detalhe e montado à mão no nosso ateliê, para chegar impecável e pronto a emocionar.
           </p>
         </div>
 
@@ -33,14 +33,14 @@ export default function DeadlinesShipping({ settings }) {
               <Clock className="w-6 h-6" />
             </div>
             <h3 className="font-serif text-xl font-bold text-brand-dark">
-              Tempo de Confecção
+              Feito à Mão com Carinho
             </h3>
             <div className="space-y-2 text-sm text-atelier-700">
               <p className="font-semibold text-brand text-base">
                 Apenas 1 a {productionDays} dias úteis
               </p>
               <p className="text-xs text-atelier-500 leading-relaxed">
-                Iniciamos a impressão fotográfica em 300 DPI e a montagem na prensa logo após a confirmação no WhatsApp.
+                Assim que confirmamos pelo WhatsApp, começamos a preparar as suas fotos à mão, com calma e atenção a cada detalhe.
               </p>
             </div>
           </div>
@@ -58,7 +58,7 @@ export default function DeadlinesShipping({ settings }) {
                 Portugal Continental & Ilhas
               </p>
               <p className="text-xs text-atelier-500 leading-relaxed">
-                Opções com <strong>CTT Correio Verde</strong> (2,70 €), <strong>CTT Registado com Rastreio</strong> (3,20 €) ou <strong>Cacifo InPost 24h</strong> (3,85 €). Embalagem almofadada anti-impacto.
+                As suas memórias viajam protegidas, prontas a emocionar — em embalagem cuidada via <strong>CTT Correio Verde</strong> (2,70 €), <strong>CTT Registado com Rastreio</strong> (3,20 €) ou <strong>Cacifo InPost 24h</strong> (3,85 €).
               </p>
             </div>
           </div>
@@ -69,14 +69,14 @@ export default function DeadlinesShipping({ settings }) {
               <Sparkles className="w-6 h-6" />
             </div>
             <h3 className="font-serif text-xl font-bold text-brand-dark">
-              Cuidados com o Ímã
+              Feitos para Ficar com Você
             </h3>
             <div className="space-y-2 text-sm text-atelier-700">
               <p className="font-semibold text-brand-leather text-base">
-                Brilho & Durabilidade de Anos
+                Cores Vivas Durante Anos
               </p>
               <p className="text-xs text-atelier-500 leading-relaxed">
-                {careText} A película plástica brilhante protege a imagem contra salpicos e pó do dia a dia.
+                {careText} A película brilhante protege as suas fotos dos salpicos da cozinha e do pó do dia a dia.
               </p>
             </div>
           </div>
@@ -97,7 +97,7 @@ export default function DeadlinesShipping({ settings }) {
               <span className="font-bold text-brand-dark block text-sm">CTT Correio Verde</span>
               <span className="font-bold text-emerald-700 block text-base my-1">2,70 €</span>
               <span className="text-[11px] text-atelier-500 block">Prazo: 1 a 3 dias úteis</span>
-              <span className="text-[10px] text-atelier-600 mt-1 block">Envelope almofadado oficial CTT</span>
+              <span className="text-[10px] text-atelier-600 mt-1 block">Envio cuidado em embalagem protegida</span>
             </div>
 
             <div className="p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200">
@@ -117,8 +117,8 @@ export default function DeadlinesShipping({ settings }) {
             <div className="p-3.5 bg-amber-50/70 rounded-2xl border border-amber-200">
               <span className="font-bold text-amber-900 block text-sm">Levantamento em Mãos</span>
               <span className="font-bold text-amber-800 block text-base my-1">Grátis (0 €)</span>
-              <span className="text-[11px] text-amber-700 block">A combinar</span>
-              <span className="text-[10px] text-amber-800 mt-1 block">Combinado diretamente no WhatsApp</span>
+              <span className="text-[11px] text-amber-700 block">Lisboa, Sintra e arredores</span>
+              <span className="text-[10px] text-amber-800 mt-1 block">Combinamos a entrega pelo WhatsApp</span>
             </div>
           </div>
         </div>

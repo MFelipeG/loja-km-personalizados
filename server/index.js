@@ -40,7 +40,7 @@ const defaultDb = {
     tiktok: 'https://www.tiktok.com/@km_personalizado?_r=1&_t=ZG-9Bcw9tWOna4',
     facebook: 'https://www.facebook.com/share/1CyF72n4wS/',
     productionDays: 2,
-    shippingInfoText: 'Envios para todo Portugal Continental e Ilhas via CTT Correio Verde ou CTT Registado com rastreio, ou levantamento em cacifo InPost 24h. Embalagem reforçada anti-impacto para máxima proteção.',
+    shippingInfoText: 'As suas memórias viajam protegidas, prontas a emocionar — em embalagem cuidada via CTT Correio Verde (2,70 €), CTT Registado com rastreio (3,20 €), Cacifo InPost 24h (3,85 €) ou Levantamento em Mãos grátis em Lisboa, Sintra e arredores.',
     careInstructions: 'Limpe apenas com um pano macio e seco. Não utilize álcool ou produtos químicos abrasivos. Evite exposição direta e prolongada ao sol intenso.',
     googleSheetsCsvUrl: 'https://docs.google.com/spreadsheets/d/1e4iCyvMsLaz2zGzrW0mqcosvbHDLmhwdpnbuXzeoSxo/export?format=csv',
     stockWebhookUrl: 'https://script.google.com/macros/s/AKfycbzHDz-ph4CPy65wZhTW8wBM6K4bJjhRb1cPl3JAmSOFaI3K77rMn7_G2Mtda8LUNfnx/exec',
@@ -55,19 +55,7 @@ const defaultDb = {
         originalPrice: 13.00,
         badge: 'Pedido Mínimo',
         highlight: false,
-        description: 'Mínimo de 2 unidades por encomenda (5,50 € cada). Ideal para experimentar a qualidade do ateliê.'
-      },
-      {
-        id: 'promo-inauguracao',
-        name: 'Promoção de Inauguração (5 + 1 Grátis)',
-        units: 6,
-        chargeUnits: 5,
-        price: 25.00,
-        unitPrice: 4.17,
-        originalPrice: 33.00,
-        badge: '🎉 1 DE BRINDE (Mais Pedido)',
-        highlight: true,
-        description: 'Pague 5 unidades (25,00 €) e LEVE 1 DE BRINDE! Total de 6 bótons ímãs quadrados (limite de 1 combo por cliente/pedido).'
+        description: 'Os seus 2 momentos favoritos que merecem sair do telemóvel para o seu dia a dia (5,50 € cada).'
       },
       {
         id: 'kit-eventos',
@@ -76,16 +64,16 @@ const defaultDb = {
         price: 112.50,
         unitPrice: 4.50,
         originalPrice: 137.50,
-        badge: 'FESTAS & LEMBRANCINHAS',
+        badge: 'FESTAS & LEMBRANÇAS',
         highlight: false,
-        description: 'Preços especiais por quantidade a partir de 25 unidades para aniversários, casamentos e empresas.'
+        description: 'A lembrança de casamento, batizado ou aniversário que ninguém esquece nem deixa numa gaveta (desde 4,50 € / un.).'
       }
     ],
     shippingMethods: [
-      { id: 'ctt-verde', name: 'CTT Correio Verde (Almofadada)', fee: 2.70, days: 2, desc: 'Económico e rápido para Portugal Continental e Ilhas' },
+      { id: 'ctt-verde', name: 'CTT Correio Verde (Almofadada)', fee: 2.70, days: 2, desc: 'Envio cuidado e rápido para Portugal Continental e Ilhas' },
       { id: 'ctt-registado', name: 'CTT Correio Registado (Com Rastreio)', fee: 3.20, days: 1, desc: 'Entrega segura em mão com código de rastreio oficial CTT' },
       { id: 'inpost-locker', name: 'InPost (Cacifo Automático 24h)', fee: 3.85, days: 3, desc: 'Levantamento cómodo a qualquer hora num cacifo perto de si' },
-      { id: 'levantamento-local', name: 'Levantamento em Mãos', fee: 0.00, days: 1, desc: 'Grátis - Combinar entrega local diretamente no WhatsApp' }
+      { id: 'levantamento-local', name: 'Levantamento em Mãos', fee: 0.00, days: 1, desc: 'Grátis (Lisboa, Sintra e arredores) - Combinamos a entrega pelo WhatsApp' }
     ],
     upcomingProducts: [
       { id: 'botons-redondos', title: 'Bótons Redondos Clássicos', description: 'O clássico bóton americano com alfinete de segurança e acabamento espelhado.', icon: 'Circle' },

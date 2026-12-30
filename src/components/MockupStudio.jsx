@@ -325,18 +325,13 @@ export default function MockupStudio({
               </span>
               <h4 className="text-base font-bold text-brand-dark">
                 {currentCount} {currentCount === 1 ? 'foto adicionada' : 'fotos adicionadas'}
-                {targetKit ? ` • Meta: ${targetKit.name}` : ' • Meta: Promoção 5+1 Grátis (6 un)'}
+                {targetKit ? ` • Meta: ${targetKit.name}` : ' • Escolha a partir de 2 fotos'}
               </h4>
             </div>
             <div>
               {currentCount < 2 ? (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-semibold border border-amber-200">
                   Adicione pelo menos 2 fotos (mínimo - 11 €)
-                </span>
-              ) : currentCount >= 5 && currentCount <= 6 ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-50 text-rose-800 text-xs font-bold border border-rose-200">
-                  <Gift className="w-3.5 h-3.5 text-rose-600" />
-                  Promoção 5 + 1 de Brinde Ativa! (25 €)
                 </span>
               ) : currentCount >= 25 ? (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 text-amber-900 text-xs font-bold border border-amber-200">
@@ -356,7 +351,7 @@ export default function MockupStudio({
           <div className="w-full bg-atelier-100 rounded-full h-3 overflow-hidden">
             <div
               className={`h-full transition-all duration-300 rounded-full ${
-                currentCount >= 5
+                currentCount >= 2
                   ? 'bg-emerald-600'
                   : 'bg-gradient-to-r from-brand-light to-brand'
               }`}
@@ -372,12 +367,6 @@ export default function MockupStudio({
               className="px-2.5 py-1 rounded-lg bg-atelier-100 hover:bg-atelier-200 text-atelier-700 cursor-pointer font-medium"
             >
               2 Bótons (11 €)
-            </button>
-            <button
-              onClick={() => {}}
-              className="px-2.5 py-1 rounded-lg bg-brand/10 text-brand font-bold cursor-pointer"
-            >
-              5 + 1 Brinde (25 €)
             </button>
             <button
               onClick={() => {}}
