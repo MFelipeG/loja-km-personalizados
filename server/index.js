@@ -270,6 +270,9 @@ async function loadDbFromCloud() {
           merged.settings = {
             ...local.settings,
             ...cloudDb.settings,
+            kits: defaultDb.settings.kits,
+            shippingInfoText: defaultDb.settings.shippingInfoText,
+            shippingMethods: defaultDb.settings.shippingMethods,
             addons: Array.isArray(cloudDb.settings.addons) ? cloudDb.settings.addons : []
           };
         }
