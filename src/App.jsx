@@ -36,6 +36,7 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [isFridgeSimulatorOpen, setIsFridgeSimulatorOpen] = useState(false);
+  const [isInStudio, setIsInStudio] = useState(false);
 
   // Fetch store settings on mount (also wakes up Render API silently)
   const loadSettings = async () => {
@@ -64,7 +65,22 @@ export default function App() {
 
     checkHash();
     window.addEventListener('hashchange', checkHash);
-    return () => window.removeEventListener('hashchange', checkHash);
+
+    // Hide overlapping floating buttons on mobile while editing photos inside #estudio
+    const studioEl = document.getElementById('estudio');
+    let observer = null;
+    if (studioEl && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        ([entry]) => setIsInStudio(entry.isIntersecting),
+        { threshold: 0.12 }
+      );
+      observer.observe(studioEl);
+    }
+
+    return () => {
+      window.removeEventListener('hashchange', checkHash);
+      if (observer) observer.disconnect();
+    };
   }, []);
 
   // Smooth scroll helper
@@ -199,14 +215,17 @@ export default function App() {
         }}
       />
 
-      {/* Floating WhatsApp Action Button */}
-      <FloatingWhatsApp settings={settings} />
+      {/* Floating WhatsApp Action Button (oculto no mobile enquanto o utilizador edita no #estudio) */}
+      <FloatingWhatsApp settings={settings} hideOnMobile={isInStudio} />
 
-      {/* Floating Cart Button when there are customized items */}
+      {/* Floating Cart Button when there are customized items (oculto no mobile dentro do #estudio para não tapar o preview) */}
       {items.length > 0 && !isCartOpen && (
         <button
           onClick={() => setIsCartOpen(true)}
-          className="fixed bottom-5 left-5 z-40 bg-brand hover:bg-brand-dark text-atelier-50 px-4 py-3 rounded-full shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-bold transition-all transform hover:scale-105 active:scale-95 border border-brand-light/20 cursor-pointer animate-fade-in"
+          style={{ bottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
+          className={`fixed left-4 sm:left-5 z-40 bg-brand hover:bg-brand-dark text-atelier-50 px-4 py-3 min-h-[44px] rounded-full shadow-2xl items-center gap-2.5 text-xs sm:text-sm font-bold transition-all transform hover:scale-105 active:scale-95 border border-brand-light/20 cursor-pointer animate-fade-in ${
+            isInStudio ? 'hidden lg:flex' : 'flex'
+          }`}
           title="Ver sacola de compras"
         >
           <ShoppingBag className="w-4 h-4 text-amber-300" />

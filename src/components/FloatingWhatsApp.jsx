@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { MessageCircle, X } from 'lucide-react';
 import { WhatsAppIcon } from './Icons';
 
-export default function FloatingWhatsApp({ settings }) {
-  const [showTooltip, setShowTooltip] = useState(true);
+export default function FloatingWhatsApp({ settings, hideOnMobile = false }) {
+  const [showTooltip, setShowTooltip] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : false
+  );
   const whatsappNumber = settings?.whatsappNumber || '351965639401';
   const defaultMessage = encodeURIComponent(
     'Olá KM Personalizados! Gostaria de tirar uma dúvida sobre os bótons ímãs.'
@@ -11,7 +13,13 @@ export default function FloatingWhatsApp({ settings }) {
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${defaultMessage}`;
 
   return (
-    <aside aria-label="Apoio ao Cliente WhatsApp" className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-2 pointer-events-none">
+    <aside
+      aria-label="Apoio ao Cliente WhatsApp"
+      style={{ bottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
+      className={`fixed right-4 sm:right-6 z-40 flex-col items-end gap-2 pointer-events-none ${
+        hideOnMobile ? 'hidden lg:flex' : 'flex'
+      }`}
+    >
       {/* Friendly speech bubble / tooltip */}
       {showTooltip && (
         <div className="pointer-events-auto bg-white text-atelier-800 text-xs py-2 px-3.5 rounded-2xl shadow-xl border border-atelier-200/80 max-w-[210px] sm:max-w-[240px] flex items-start gap-2 animate-bounce-once relative">

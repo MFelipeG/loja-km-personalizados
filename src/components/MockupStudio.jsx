@@ -435,14 +435,16 @@ export default function MockupStudio({
               </div>
             </div>
 
-            {/* Upload Dropzone */}
+            {/* Upload Dropzone (compacto no telemóvel quando já há fotos) */}
             <div
               id="area-upload"
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-3xl p-6 sm:p-8 text-center cursor-pointer transition-all ${
+              className={`border-2 border-dashed rounded-3xl text-center cursor-pointer transition-all ${
+                items.length > 0 ? 'p-4 sm:p-6' : 'p-6 sm:p-8'
+              } ${
                 isDragging
                   ? 'border-brand bg-brand-cream/60 ring-4 ring-brand/10'
                   : 'border-atelier-300 bg-white/80 hover:bg-white hover:border-brand/40 shadow-xs'
@@ -456,56 +458,48 @@ export default function MockupStudio({
                 onChange={handleFileSelect}
                 className="hidden"
               />
-              <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-atelier-100 flex items-center justify-center text-brand">
-                <Upload className="w-7 h-7" />
-              </div>
-              <h3 className="font-serif text-lg font-bold text-brand-dark">
-                Clique ou arraste as suas fotografias aqui
-              </h3>
-              <p className="text-xs text-atelier-600 mt-1 max-w-sm mx-auto">
-                Selecione várias fotos de uma só vez do telemóvel ou computador (JPG, PNG ou WEBP).
-              </p>
-              <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Verificação de resolução automática</span>
-              </div>
+              {items.length > 0 ? (
+                <div className="flex items-center justify-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-atelier-100 flex items-center justify-center text-brand shrink-0">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-serif text-sm sm:text-base font-bold text-brand-dark leading-tight">
+                      Adicionar mais fotografias
+                    </h3>
+                    <p className="text-[11px] text-atelier-600">
+                      Toque aqui para escolher mais fotos do telemóvel ou computador
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-atelier-100 flex items-center justify-center text-brand">
+                    <Upload className="w-7 h-7" />
+                  </div>
+                  <h3 className="font-serif text-lg font-bold text-brand-dark">
+                    Clique ou arraste as suas fotografias aqui
+                  </h3>
+                  <p className="text-xs text-atelier-600 mt-1 max-w-sm mx-auto">
+                    Selecione várias fotos de uma só vez do telemóvel ou computador (JPG, PNG ou WEBP).
+                  </p>
+                  <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Verificação de resolução automática</span>
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* Alternativa: Envio de Fotos por WhatsApp */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-atelier-200 shadow-2xs text-xs">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <MessageCircle className="w-4 h-4 fill-current" />
-                </div>
-                <div className="text-left">
-                  <span className="font-bold text-brand-dark block">
-                    Está com pressa ou prefere enviar fotos pelo WhatsApp?
-                  </span>
-                  <span className="text-[11px] text-atelier-600">
-                    A nossa equipa faz a montagem para você aprovar em minutos!
-                  </span>
-                </div>
-              </div>
-              <a
-                href={`https://wa.me/${settings?.whatsapp || '351965639401'}?text=${encodeURIComponent('Olá! Gostaria de pedir ajuda para encomendar os meus bótons ímãs e enviar as minhas fotos por aqui.')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="shrink-0 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
-              >
-                <span>Falar no WhatsApp</span>
-                <ArrowRight className="w-3 h-3" />
-              </a>
-            </div>
-
-            {/* Thumbnail Carousel / Grid */}
+            {/* Thumbnail Carousel / Grid — imediatamente após escolher as fotos! */}
             {items.length > 0 && (
               <div className="bg-white rounded-3xl p-4 border border-atelier-200 shadow-sm space-y-3">
                 <div className="flex items-center justify-between text-xs font-semibold text-atelier-700 px-1">
                   <span>Fotos na Encomenda ({items.length})</span>
                   <button
+                    type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="text-brand hover:underline flex items-center gap-1 cursor-pointer font-bold"
+                    className="text-brand hover:underline flex items-center gap-1 cursor-pointer font-bold min-h-[36px] px-2"
                   >
                     + Adicionar Mais Fotos
                   </button>
@@ -544,43 +538,108 @@ export default function MockupStudio({
               </div>
             )}
 
-            {/* Editing Controls for Currently Selected Photo */}
+            {/* Editing Controls for Currently Selected Photo (com Preview Integrado no Mobile!) */}
             {selectedItem && (
-              <div className="bg-white rounded-3xl p-6 border border-atelier-200 shadow-sm space-y-6">
+              <div className="bg-white rounded-3xl p-4 sm:p-6 border border-atelier-200 shadow-sm space-y-4 sm:space-y-6">
                 
                 {/* Header: Photo Number & Quality Badge */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-atelier-100">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-full bg-brand text-atelier-50 text-xs font-bold flex items-center justify-center">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-atelier-100">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-full bg-brand text-atelier-50 text-xs font-bold flex items-center justify-center shrink-0">
                       #{selectedIndex + 1}
                     </span>
-                    <span className="font-serif font-bold text-base text-brand-dark truncate max-w-[180px]">
+                    <span className="font-serif font-bold text-sm sm:text-base text-brand-dark truncate max-w-[160px] sm:max-w-[200px]">
                       {selectedItem.name || `Foto ${selectedIndex + 1}`}
                     </span>
                   </div>
 
                   {/* Quality Badge */}
                   <div
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold border ${
                       selectedItem.qualityBadge === 'excellent'
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : 'bg-amber-50 text-amber-800 border-amber-200'
                     }`}
                   >
                     {selectedItem.qualityBadge === 'excellent' ? (
-                      <CheckCircle className="w-4 h-4 text-emerald-600" />
+                      <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     ) : (
-                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     )}
                     <span>{selectedItem.qualityText}</span>
-                    <span className="text-[10px] text-atelier-500 font-normal">
-                      ({selectedItem.width}x{selectedItem.height}px)
+                    <span className="hidden sm:inline text-[10px] text-atelier-500 font-normal">
+                      ({selectedItem.width}×{selectedItem.height}px)
                     </span>
                   </div>
                 </div>
 
+                {/* MOBILE LIVE PREVIEW — colado acima dos controles para ver a foto mexer em tempo real! */}
+                <div className="lg:hidden space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-brand-dark uppercase tracking-wide">
+                      Pré-visualização ao vivo (5 × 5 cm)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowSafeGuide(!showSafeGuide)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1 cursor-pointer min-h-[32px] ${
+                          showSafeGuide
+                            ? 'bg-brand/10 text-brand border-brand/20'
+                            : 'bg-atelier-100 text-atelier-600 border-atelier-200'
+                        }`}
+                        aria-label={showSafeGuide ? 'Ocultar linhas guia' : 'Mostrar linhas guia'}
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>Linhas</span>
+                      </button>
+                      {onOpenFridgeSimulator && (
+                        <button
+                          type="button"
+                          onClick={onOpenFridgeSimulator}
+                          className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300/80 flex items-center gap-1 cursor-pointer min-h-[32px]"
+                        >
+                          <Sparkles className="w-3 h-3 text-amber-600" />
+                          <span>Frigorífico 3D</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="relative w-full rounded-2xl bg-gradient-to-b from-[#EAEFF4] via-[#DCE2E9] to-[#C7CFD8] py-4 px-4 border-2 border-[#C1C9D2] flex items-center justify-center overflow-hidden select-none">
+                    <div className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-2xl overflow-hidden shadow-magnet border border-white/80">
+                      {/* Fundo Borrado */}
+                      <div
+                        className="absolute inset-0 bg-cover bg-center scale-110"
+                        style={{
+                          backgroundImage: `url(${selectedItem.previewUrl || selectedItem.src})`,
+                          filter: `blur(${selectedItem.blur || 8}px)`
+                        }}
+                      />
+                      {/* Frente Nítida 5x5 cm */}
+                      <div className="absolute inset-4 rounded-xl overflow-hidden border border-white/40 shadow-inner bg-black/10">
+                        <div
+                          className="w-full h-full bg-cover bg-center transition-transform duration-75"
+                          style={{
+                            backgroundImage: `url(${selectedItem.previewUrl || selectedItem.src})`,
+                            transform: `scale(${selectedItem.zoom || 1}) translate(${selectedItem.panX || 0}%, ${selectedItem.panY || 0}%)`
+                          }}
+                        />
+                      </div>
+                      {showSafeGuide && (
+                        <div className="absolute inset-4 rounded-xl border-2 border-dashed border-white/85 pointer-events-none flex items-end justify-end p-1.5">
+                          <span className="text-[9px] font-bold text-white bg-black/55 px-1.5 py-0.5 rounded">
+                            Área 5,0 cm
+                          </span>
+                        </div>
+                      )}
+                      <div className="absolute inset-0 magnet-gloss rounded-2xl pointer-events-none" />
+                    </div>
+                  </div>
+                </div>
+
                 {/* Adjusters: Zoom, Pan X/Y, Blur Intensity */}
-                <div className="space-y-4 text-xs">
+                <div className="space-y-3.5 text-xs">
                   
                   {/* Zoom Slider */}
                   <div>
@@ -661,41 +720,89 @@ export default function MockupStudio({
                   </div>
 
                   {/* Actions: Duplicate, Delete, Reset */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-atelier-100">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-atelier-100">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
+                        type="button"
                         onClick={handleDuplicate}
-                        className="px-3 py-1.5 rounded-lg bg-atelier-100 hover:bg-atelier-200 text-atelier-800 font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="px-3 py-2 min-h-[40px] rounded-xl bg-atelier-100 hover:bg-atelier-200 text-atelier-800 font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                         title="Duplicar foto para fazer mais de uma unidade igual"
                       >
                         <Copy className="w-3.5 h-3.5 text-brand" />
-                        <span>Duplicar Foto</span>
+                        <span>Duplicar</span>
                       </button>
                       <button
+                        type="button"
                         onClick={() => updateSelected({ zoom: 1.0, panX: 0, panY: 0, blur: 8 })}
-                        className="px-3 py-1.5 rounded-lg text-atelier-600 hover:bg-atelier-100 transition-colors cursor-pointer"
+                        className="px-3 py-2 min-h-[40px] rounded-xl text-atelier-600 hover:bg-atelier-100 transition-colors cursor-pointer"
                       >
-                        Resetar Enquadramento
+                        Resetar
                       </button>
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => handleDelete(selectedIndex)}
-                      className="px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-2 min-h-[40px] rounded-xl text-rose-600 hover:bg-rose-50 font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Excluir Foto</span>
+                      <span>Excluir</span>
                     </button>
+                  </div>
+
+                  {/* Mobile Direct Checkout Button — visível logo abaixo do editor, sem nada flutuando em cima! */}
+                  <div className="lg:hidden pt-3 border-t border-atelier-100 space-y-1.5">
+                    <button
+                      type="button"
+                      disabled={items.length < 2}
+                      onClick={onOpenCheckout}
+                      className="w-full py-3.5 px-5 min-h-[48px] rounded-2xl bg-brand hover:bg-brand-dark disabled:bg-atelier-300 disabled:cursor-not-allowed text-atelier-50 font-bold text-sm shadow-tactile flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Avançar para a Sacola ({items.length} {items.length === 1 ? 'bóton' : 'bótons'})</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    {items.length < 2 && (
+                      <p className="text-[11px] text-center text-amber-700 font-medium">
+                        * Adicione pelo menos 2 fotos para avançar para a sacola.
+                      </p>
+                    )}
                   </div>
 
                 </div>
               </div>
             )}
 
+            {/* Alternativa: Envio de Fotos por WhatsApp — sempre DEPOIS da escolha/edição das fotos! */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-atelier-200 shadow-2xs text-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <MessageCircle className="w-4 h-4 fill-current" />
+                </div>
+                <div className="text-left">
+                  <span className="font-bold text-brand-dark block">
+                    Está com pressa ou prefere enviar fotos pelo WhatsApp?
+                  </span>
+                  <span className="text-[11px] text-atelier-600">
+                    A nossa equipa faz a montagem para você aprovar em minutos!
+                  </span>
+                </div>
+              </div>
+              <a
+                href={`https://wa.me/${settings?.whatsapp || '351965639401'}?text=${encodeURIComponent('Olá! Gostaria de pedir ajuda para encomendar os meus bótons ímãs e enviar as minhas fotos por aqui.')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="shrink-0 px-4 py-2 min-h-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+              >
+                <span>Falar no WhatsApp</span>
+                <ArrowRight className="w-3 h-3" />
+              </a>
+            </div>
+
           </div>
 
-          {/* Right Column: Realistic 3D Tilt Simulator ("Efeito Uau") */}
-          <div className="lg:col-span-5 sticky top-28 space-y-6">
+          {/* Right Column: Realistic 3D Tilt Simulator (oculto no mobile quando já há foto sendo editada no preview integrado acima) */}
+          <div className={`lg:col-span-5 lg:sticky lg:top-28 space-y-6 ${selectedItem ? 'hidden lg:block' : ''}`}>
             
             <div className="bg-white rounded-3xl p-6 border border-atelier-200 shadow-tactile space-y-5">
               
